@@ -123,21 +123,29 @@ def generate_topology_spark(
     node_rows = nodes.count()
     edge_rows = edges.count()
     duplicate_nodes = nodes.groupBy("node_id").count().where(F.col("count") > 1).limit(1).count()
-    duplicate_edges = edges.groupBy("source", "target").count().where(F.col("count") > 1).limit(1).count()
+    duplicate_edges = (
+        edges.groupBy("source", "target").count().where(F.col("count") > 1).limit(1).count()
+    )
     unknown_endpoints = (
-        edges.select("source").union(edges.select("target")).join(
-            nodes.select("node_id"), F.col("source") == F.col("node_id"), "left_anti"
-        ).limit(1).count()
+        edges.select("source")
+        .union(edges.select("target"))
+        .join(nodes.select("node_id"), F.col("source") == F.col("node_id"), "left_anti")
+        .limit(1)
+        .count()
     )
     self_loops = edges.where(F.col("source") == F.col("target")).limit(1).count()
-    status = "PASS" if (
-        node_rows == node_count
-        and edge_rows == edge_count
-        and duplicate_nodes == 0
-        and duplicate_edges == 0
-        and unknown_endpoints == 0
-        and self_loops == 0
-    ) else "FAIL"
+    status = (
+        "PASS"
+        if (
+            node_rows == node_count
+            and edge_rows == edge_count
+            and duplicate_nodes == 0
+            and duplicate_edges == 0
+            and unknown_endpoints == 0
+            and self_loops == 0
+        )
+        else "FAIL"
+    )
     output_fingerprint = fingerprint(
         {
             "plan_fingerprint": plan_fingerprint,

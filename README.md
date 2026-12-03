@@ -1,19 +1,20 @@
-# Synthetic Data Agent — SDA 00–09 (`0.9.0.dev0`)
+# Synthetic Data Agent — SDA 01–20 (`0.9.0.dev0`)
 
 The implemented deterministic pipeline is metadata -> profiles -> relationships -> patterns ->
-approved-plan generation -> validation/privacy gates -> publication contracts. SDA 07 emits
-review-safe, versioned pattern registry/evidence artifacts; the repository now also contains
-bounded local generation, relational/streaming/topology/noise contracts, and a Spark generation
-boundary.
+approved-plan generation -> validation/privacy gates -> publication contracts. The repository
+tracks the complete SDA 01–20 implementation boundary: standalone and relational generation,
+topology, controlled noise, technical quality checks, semantic exploration, safe operations,
+and release receipts.
 
-This branch extends the governed Articles 04–05 foundation with relationship
-discovery, key validation, join evidence, and dependency-graph planning.
+The article repository currently marks SDA 01–12 as published and SDA 13–20 as draft. This
+metadata describes the article repository state; it is not, by itself, evidence of production
+readiness or of a successful public deployment.
 
 The project does not yet claim a production-complete synthetic data service. Local generation
-is deterministic and bounded; the SDA-09 `sda` dev acceptance also verifies the Lakebase
-control plane and a disposable three-row Spark generation/validation path. Production-scale
-validation, privacy review, and governed publication still require broader workspace-backed
-integration tests.
+is deterministic and bounded; the `sda` dev acceptance verifies the Lakebase control plane,
+bounded generation/validation, topology and noise fixtures, and operational allow/deny
+contracts. Production-scale validation, privacy review, governed publication, and target
+identity sign-off still require broader workspace-backed integration tests.
 
 ## Current status
 
@@ -33,6 +34,11 @@ This branch now supports three execution modes:
 - Controlled local noise profiles use deterministic default mutation rates of 1% (historical),
   5% (mild), 10% (QA), and 25% (stress). An explicit `budget` or `budget_rate` overrides the
   profile default; every result is immutable and carries a raw-value-free truth ledger.
+- Relational generation preserves synthetic key domains, foreign-key integrity, fan-out
+  contracts, bridge tables, self-references, and explicit cycle strategies; topology and
+  noise jobs write run-scoped Delta artifacts.
+- Quality, semantic, control-center, gateway, safety, and release contracts expose separate
+  technical decisions, denials, receipts, and limits instead of one universal green status.
 - SDA 09 records the workload-specific Lakebase decision in executable code and an ADR:
   Lakebase owns operational coordination state, while Unity Catalog and Delta own analytical
   evidence. `scripts/benchmark_state_store.py` provides a disposable connection and short-
@@ -65,9 +71,11 @@ Bundle validation and deployment are environment-dependent; local checks cover c
 
 - Source table value reads.
 - Governed external privacy approval execution.
-- Production-scale synthetic row generation and publishing.
+- Production-scale graph/streaming execution and synthetic-data publishing.
 - A complete external human-review workflow; local approval and publication contracts exist,
   but reviewer identity and decisions are not yet integrated with a governed external system.
+- Live Genie conversations, AI/BI dashboards, Unity AI Gateway provider calls, and real
+  quarantine/revoke executors remain integration boundaries rather than claimed capabilities.
 
 Metadata is evidence, not truth. Declared constraints are captured as claims and
 marked unvalidated; profiling and relationship checks add bounded behavioral evidence.
@@ -340,9 +348,8 @@ Before committing, verify that no personal or workspace-specific values are pres
 Use placeholders such as `<profile-name>`, `<workspace-host>`, `<warehouse-id>`, `<catalog>`, and `<schema>` in documentation.
 ## Milestone boundary
 
-This development milestone implements governed metadata discovery, table profiling,
-scope-level relationship evidence, dependency-graph artifacts, and linked run manifests.
-Production-scale generation, external privacy approval, and managed operational state
-remain later roadmap stages. A missing metadata signal is not proof that data is safe;
-declared constraints remain unvalidated, and profiling remains evidence rather than a
-business-rule or privacy verdict.
+This development milestone implements the governed contracts through SDA 20, with bounded
+dev evidence and explicit draft/publication boundaries. A missing metadata signal is not
+proof that data is safe; declared constraints remain unvalidated, and profiling remains
+evidence rather than a business-rule or privacy verdict. A technical pass remains separate
+from privacy approval, human approval, publication, and production release.

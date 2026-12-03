@@ -29,8 +29,7 @@ def inspect_state(dsn: str) -> tuple[int, int, int]:
         cursor.execute("SELECT count(*) FROM sda_schema_versions")
         schema_versions = int(cursor.fetchone()[0])
         cursor.execute(
-            "SELECT count(*) FROM sda_generation_requests "
-            "WHERE request_id LIKE ANY(%s)",
+            "SELECT count(*) FROM sda_generation_requests WHERE request_id LIKE ANY(%s)",
             (list(DISPOSABLE_REQUEST_PATTERNS),),
         )
         disposable_rows = int(cursor.fetchone()[0])

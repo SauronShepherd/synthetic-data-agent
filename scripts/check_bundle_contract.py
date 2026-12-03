@@ -71,8 +71,7 @@ def main(root: Path = Path(".")) -> int:
         ]
         if missing_lakebase:
             raise SystemExit(
-                "Lakebase resources or backup schedule are missing: "
-                + ", ".join(missing_lakebase)
+                "Lakebase resources or backup schedule are missing: " + ", ".join(missing_lakebase)
             )
     print(f"Bundle contract: OK ({len(targets)} targets)")
     return 0

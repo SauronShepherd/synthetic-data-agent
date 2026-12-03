@@ -1,4 +1,6 @@
-# SDA-00–08 Capability Matrix
+# Historical archive: SDA-00–08 Capability Matrix
+
+The current review boundary is maintained in `docs/acceptance-matrix.md`.
 
 This matrix is the traceability index for the current SDA milestone. “Local”
 means covered by repository contracts and tests. It does not claim governed

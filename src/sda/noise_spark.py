@@ -45,7 +45,11 @@ def _target_defects(profile: NoiseProfile, row_count: int, budget: int, rate: fl
         raise NoiseSparkError("noise rate must be between zero and one")
     if budget and rate is not None:
         raise NoiseSparkError("noise budget and rate are mutually exclusive")
-    desired = budget if budget else int((rate if rate is not None else PROFILE_DEFAULT_RATES[profile]) * row_count + 0.5)
+    desired = (
+        budget
+        if budget
+        else int((rate if rate is not None else PROFILE_DEFAULT_RATES[profile]) * row_count + 0.5)
+    )
     return min(max(desired, 0), row_count)
 
 
@@ -80,7 +84,6 @@ def generate_noise_spark(
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{catalog}`.`{schema}`")
     clean_name, noisy_name, ledger_name, manifest_name = noise_table_names(staging_schema, run_id)
     F = __import__("pyspark.sql.functions", fromlist=["functions"])
-    Window = __import__("pyspark.sql.window", fromlist=["Window"]).Window
 
     baseline_fingerprint = fingerprint(
         {
@@ -111,11 +114,18 @@ def generate_noise_spark(
     selection_token = F.concat_ws(
         "|", F.lit(noise_id), F.lit(str(seed)), F.lit("selection"), F.col("record_id")
     )
-    marked = clean.withColumn(
-        "__noise_rank",
-        F.row_number().over(Window.orderBy(F.xxhash64(selection_token), F.col("record_id"))),
+    selected = (
+        clean.select(
+            "record_id",
+            F.xxhash64(selection_token).alias("__selection_key"),
+        )
+        .orderBy(F.col("__selection_key"), F.col("record_id"))
+        .limit(target_defects)
+        .select("record_id")
+        .withColumn("__noise_selected", F.lit(True))
     )
-    selected = marked.where(F.col("__noise_rank") <= F.lit(target_defects))
+    marked = clean.join(selected, on="record_id", how="left")
+    selected_flag = F.coalesce(F.col("__noise_selected"), F.lit(False))
     if defect_type == "malformed_value":
         noisy_value = F.concat(F.col("email"), F.lit("__MALFORMED"))
     elif defect_type == "null_injection":
@@ -124,22 +134,17 @@ def generate_noise_spark(
         noisy_value = F.upper(F.col("email"))
     else:
         noisy_value = F.concat(F.lit("drift-"), F.col("record_id").cast("string"))
-    noisy = (
-        marked.withColumn(
-            "email",
-            F.when(F.col("__noise_rank") <= F.lit(target_defects), noisy_value).otherwise(
-                F.col("email")
-            ),
-        )
-        .drop("__noise_rank")
-    )
-    ledger = selected.select(
+    noisy = marked.withColumn(
+        "email",
+        F.when(selected_flag, noisy_value).otherwise(F.col("email")),
+    ).drop("__noise_selected")
+    ledger = marked.where(selected_flag).select(
         F.lit(run_id).alias("run_id"),
         F.col("record_id"),
         F.lit(defect_type).alias("defect_type"),
-        F.sha2(
-            F.concat_ws("|", F.lit(noise_id), F.lit(str(seed)), F.col("record_id")), 256
-        ).alias("selection_fingerprint"),
+        F.sha2(F.concat_ws("|", F.lit(noise_id), F.lit(str(seed)), F.col("record_id")), 256).alias(
+            "selection_fingerprint"
+        ),
         F.lit(baseline_fingerprint).alias("baseline_fingerprint"),
     )
     clean.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(

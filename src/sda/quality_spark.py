@@ -59,7 +59,11 @@ def validate_quality_spark(
             "expected": expected_count,
         },
         {"check_id": "schema", "status": "PASS" if not missing else "FAIL", "missing": missing},
-        {"check_id": "key_nulls", "status": "PASS" if null_keys == 0 else "FAIL", "null_keys": null_keys},
+        {
+            "check_id": "key_nulls",
+            "status": "PASS" if null_keys == 0 else "FAIL",
+            "null_keys": null_keys,
+        },
         {
             "check_id": "key_duplicates",
             "status": "PASS" if duplicate_keys == 0 else "FAIL",
@@ -82,9 +86,7 @@ def validate_quality_spark(
         "checks": checks,
     }
     payload["report_fingerprint"] = fingerprint(payload)
-    spark.sql(
-        f"CREATE SCHEMA IF NOT EXISTS `{report.catalog}`.`{report.schema}`"
-    )
+    spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{report.catalog}`.`{report.schema}`")
     spark.createDataFrame(
         [
             {

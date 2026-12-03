@@ -211,7 +211,11 @@ class SelfReferenceSpec:
     relationship_id: str = ""
 
     def __post_init__(self) -> None:
-        if not self.table.strip() or not self.child_column.strip() or not self.parent_column.strip():
+        if (
+            not self.table.strip()
+            or not self.child_column.strip()
+            or not self.parent_column.strip()
+        ):
             raise ValueError("self-reference fields must not be empty")
         if self.root_count < 0:
             raise ValueError("root_count must not be negative")
@@ -269,7 +273,9 @@ class RelationalPlan:
         ):
             object.__setattr__(self, name, tuple(getattr(self, name)))
         if self.relationship_artifact is not None:
-            object.__setattr__(self, "relationship_artifact", _freeze(dict(self.relationship_artifact)))
+            object.__setattr__(
+                self, "relationship_artifact", _freeze(dict(self.relationship_artifact))
+            )
         expected = self.compute_fingerprint()
         if self.relational_fingerprint and self.relational_fingerprint != expected:
             raise RelationalGenerationError("relational plan fingerprint does not match contents")
@@ -409,7 +415,7 @@ class RelationalGenerationManifest:
 
     def to_dict(self) -> dict[str, Any]:
         value = asdict(self)
-        value["status"] = self.status.value
+        value["status"] = RelationalDatasetStatus(self.status).value
         value["receipt"] = self.receipt.to_dict()
         value["key_domains"] = [domain.to_dict() for domain in self.key_domains]
         value["relationship_metrics"] = {
@@ -443,7 +449,9 @@ def _relationship_key(relationship: ForeignKeySpec | CompositeForeignKeySpec) ->
     return relationship.child_table, relationship.parent_table
 
 
-def _all_relationships(relational: RelationalPlan) -> tuple[ForeignKeySpec | CompositeForeignKeySpec, ...]:
+def _all_relationships(
+    relational: RelationalPlan,
+) -> tuple[ForeignKeySpec | CompositeForeignKeySpec, ...]:
     bridge_relationships = tuple(
         relationship for bridge in relational.bridge_tables for relationship in bridge.relationships
     )
@@ -484,7 +492,11 @@ def _validate_relationship_artifact(
     actual_fingerprint = artifact.get("graph_fingerprint") or artifact.get("fingerprint")
     if expected_fingerprint and actual_fingerprint and actual_fingerprint != expected_fingerprint:
         raise RelationalGenerationError("graph artifact fingerprint mismatch; artifact is stale")
-    if expected_fingerprint and not actual_fingerprint and fingerprint(artifact) != expected_fingerprint:
+    if (
+        expected_fingerprint
+        and not actual_fingerprint
+        and fingerprint(artifact) != expected_fingerprint
+    ):
         raise RelationalGenerationError("graph artifact fingerprint mismatch; artifact is stale")
     requested = {_relationship_token(item): item for item in relationships}
     for candidate in artifact.get("relationships", ()):
@@ -545,8 +557,10 @@ def _validate_column_compatibility(
             # Older SDA plans did not declare generated FK columns. Assignment
             # creates those columns using the parent domain type. When both
             # sides are declared, incompatible types are a hard planning error.
-            if child_spec and parent_spec and normalise(child_spec.data_type) != normalise(
-                parent_spec.data_type
+            if (
+                child_spec
+                and parent_spec
+                and normalise(child_spec.data_type) != normalise(parent_spec.data_type)
             ):
                 raise RelationalGenerationError(
                     f"incompatible key types for {relationship.child_table}.{child_column} "
@@ -575,9 +589,7 @@ def _normalise_key_domains(
             continue
         referenced = [
             tuple(
-                (item.parent_column,)
-                if isinstance(item, ForeignKeySpec)
-                else item.parent_columns
+                (item.parent_column,) if isinstance(item, ForeignKeySpec) else item.parent_columns
             )
             for item in relationships
             if item.parent_table == table
@@ -633,22 +645,23 @@ def _cycle_deferred_relationships(
     cycles = graph.cycles()
     if not cycles:
         if strategies:
-            raise RelationalGenerationError("cycle strategies were supplied but the graph is acyclic")
+            raise RelationalGenerationError(
+                "cycle strategies were supplied but the graph is acyclic"
+            )
         return set(), ()
     deferred: set[tuple[str, tuple[str, ...], str, tuple[str, ...]]] = set()
     metrics: list[dict[str, Any]] = []
     for component in cycles:
         matches = [
-            strategy
-            for strategy in strategies
-            if set(component).issubset(set(strategy.tables))
+            strategy for strategy in strategies if set(component).issubset(set(strategy.tables))
         ]
         if not matches:
             raise RelationalGenerationError(
                 "relationship graph contains an unresolved cycle; "
                 f"approve staging, deferred, or bootstrap for {list(component)}"
             )
-        strategy = sorted(matches, key=lambda item: (len(item.tables), item.strategy.value))[0]
+        strategy = sorted(matches, key=lambda item: (len(item.tables), str(item.strategy)))[0]
+        strategy_value = CycleStrategy(strategy.strategy).value
         selected = [
             relationship
             for relationship in relationships
@@ -662,13 +675,13 @@ def _cycle_deferred_relationships(
         ]
         if not selected:
             raise RelationalGenerationError(
-                f"cycle strategy {strategy.strategy.value} does not name a relationship edge"
+                f"cycle strategy {strategy_value} does not name a relationship edge"
             )
         deferred.update(_relationship_token(item) for item in selected)
         metrics.append(
             {
                 "tables": tuple(sorted(component)),
-                "strategy": strategy.strategy.value,
+                "strategy": strategy_value,
                 "deferred_relationships": tuple(_relationship_token(item) for item in selected),
             }
         )
@@ -784,7 +797,9 @@ def _reconcile_fanout(
     while sum(values) > target:
         candidates = [index for index in reversed(order) if values[index] > minimum]
         if not candidates:
-            raise RelationalGenerationError("exact-total fan-out target violates configured minimums")
+            raise RelationalGenerationError(
+                "exact-total fan-out target violates configured minimums"
+            )
         for index in candidates:
             if sum(values) <= target:
                 break
@@ -813,17 +828,19 @@ def _prepare_fanouts(
     prepared: dict[tuple[str, str], tuple[int, ...]] = {}
     metrics: dict[str, dict[str, Any]] = {}
     for key, distribution in fanout_distributions.items():
-        relationship = relationship_map.get(key)
-        if relationship is None:
+        mapped_relationship = relationship_map.get(key)
+        if mapped_relationship is None:
             raise RelationalGenerationError(f"fan-out target is not a declared relationship: {key}")
         values = tuple(int(value) for value in distribution)
-        expected = row_counts[relationship.parent_table]
+        expected = row_counts[mapped_relationship.parent_table]
         if len(values) != expected:
             raise RelationalGenerationError(
                 f"fan-out for {key} must contain one count per parent row ({expected})"
             )
-        if getattr(relationship, "optional_rate", 0.0):
-            raise RelationalGenerationError("explicit fan-out cannot be combined with optional_rate")
+        if getattr(mapped_relationship, "optional_rate", 0.0):
+            raise RelationalGenerationError(
+                "explicit fan-out cannot be combined with optional_rate"
+            )
         cap = (fanout_caps or {}).get(key)
         minimum, maximum = cap if cap else (0, None)
         initial_total = sum(values)
@@ -833,18 +850,18 @@ def _prepare_fanouts(
                 plan,
                 f"fanout:{key[0]}:{key[1]}",
                 values,
-                row_counts[relationship.child_table],
+                row_counts[mapped_relationship.child_table],
                 minimum=minimum,
                 maximum=maximum,
                 preserve_zero_child_parents=(preserve_zero_child_parents or {}).get(key, True),
             )
-        elif row_counts[relationship.child_table] != initial_total:
+        elif row_counts[mapped_relationship.child_table] != initial_total:
             raise RelationalGenerationError(
                 f"{fanout_mode} fan-out for {key} must sum to the child row count; "
                 f"it realised {initial_total} rows but "
-                f"row_counts requests {row_counts[relationship.child_table]}"
+                f"row_counts requests {row_counts[mapped_relationship.child_table]}"
             )
-        if relationship.cardinality == "one_to_one" and any(value > 1 for value in values):
+        if mapped_relationship.cardinality == "one_to_one" and any(value > 1 for value in values):
             raise RelationalGenerationError("one-to-one fan-out cannot assign more than one child")
         prepared[key] = values
         metrics[f"{key[0]}->{key[1]}"] = {
@@ -1031,7 +1048,9 @@ def _assign_self_reference(
     rows = by_table[spec.table]
     key_columns = primary_keys[spec.table]
     if len(key_columns) != 1:
-        raise RelationalGenerationError("self-reference currently requires a single-column synthetic key")
+        raise RelationalGenerationError(
+            "self-reference currently requires a single-column synthetic key"
+        )
     key_column = key_columns[0]
     keys = _parent_keys(
         rows,
@@ -1130,12 +1149,12 @@ def _assert_integrity(
                 f"orphan foreign key in {relationship.child_table}.{child_columns}"
             )
         if relationship.cardinality == "one_to_one":
-            values = [
+            reference_values = [
                 tuple(row.get(column) for column in child_columns)
                 for row in tables[relationship.child_table]
                 if not all(row.get(column) is None for column in child_columns)
             ]
-            if len(values) != len({fingerprint(value) for value in values}):
+            if len(reference_values) != len({fingerprint(value) for value in reference_values}):
                 raise RelationalGenerationError(
                     f"one-to-one foreign key is not unique in {relationship.child_table}.{child_columns}"
                 )
@@ -1156,16 +1175,17 @@ def _assert_integrity(
                 for row in tables[bridge.table]
             ]
             if len(pairs) != len({fingerprint(pair) for pair in pairs}):
-                raise RelationalGenerationError(f"bridge pair duplication detected in {bridge.table}")
+                raise RelationalGenerationError(
+                    f"bridge pair duplication detected in {bridge.table}"
+                )
     for spec in self_references:
-        keys = {
-            fingerprint(row.get(spec.parent_column))
-            for row in tables[spec.table]
-        }
+        keys = {fingerprint(row.get(spec.parent_column)) for row in tables[spec.table]}
         for row in tables[spec.table]:
             value = row.get(spec.child_column)
             if value is not None and fingerprint(value) not in keys:
-                raise RelationalGenerationError(f"orphan self-reference in {spec.table}.{spec.child_column}")
+                raise RelationalGenerationError(
+                    f"orphan self-reference in {spec.table}.{spec.child_column}"
+                )
 
 
 def _key_domain_records(
@@ -1233,7 +1253,9 @@ def generate_relational(
                 relationship_artifact,
             )
         ):
-            raise RelationalGenerationError("pass relationship strategies through RelationalPlan, not twice")
+            raise RelationalGenerationError(
+                "pass relationship strategies through RelationalPlan, not twice"
+            )
     else:
         relational = build_relational_plan(
             plan,
@@ -1249,7 +1271,9 @@ def generate_relational(
     if relational.relationship_artifact is not None:
         _validate_relationship_artifact(
             relational.relationship_artifact,
-            expected_fingerprint=expected_graph_fingerprint or relational.graph_artifact_fingerprint or None,
+            expected_fingerprint=expected_graph_fingerprint
+            or relational.graph_artifact_fingerprint
+            or None,
             plan_fingerprint=relational.plan.plan_fingerprint,
             relationships=_all_relationships(relational),
         )
@@ -1297,7 +1321,9 @@ def generate_relational(
                 "max_rows": max(count, int(generation_plan.budgets.get("max_rows", count))),
             },
         )
-        by_table[table] = list(generate_rows(table_plan, row_count=count, vocabularies=vocabularies))
+        by_table[table] = list(
+            generate_rows(table_plan, row_count=count, vocabularies=vocabularies)
+        )
         if table in bridge_by_table:
             _assign_bridge(by_table, bridge_by_table[table])
         else:
@@ -1434,7 +1460,9 @@ def generate_relational_dataset(
     metrics = {
         check.check_id: dict(check.evidence)
         for check in report.checks
-        if check.check_id.startswith(("relationship_metrics:", "fanout:", "bridge_pairs:", "self_reference:"))
+        if check.check_id.startswith(
+            ("relationship_metrics:", "fanout:", "bridge_pairs:", "self_reference:")
+        )
     }
     manifest = manifest_for_relational(
         relational,
@@ -1479,7 +1507,9 @@ def approve_relational_dataset(
 def run_scoped_staging_namespace(base_path: str, run_id: str, dataset_fingerprint: str) -> str:
     """Return a run- and dataset-scoped staging path."""
     if not base_path.strip() or not run_id.strip() or not dataset_fingerprint.strip():
-        raise RelationalGenerationError("staging namespace requires base path, run, and fingerprint")
+        raise RelationalGenerationError(
+            "staging namespace requires base path, run, and fingerprint"
+        )
     safe_run = re.sub(r"[^A-Za-z0-9_.-]+", "_", run_id)
     safe_fingerprint = re.sub(r"[^A-Za-z0-9]+", "", dataset_fingerprint)[:32]
     return str(Path(base_path).resolve() / safe_run / safe_fingerprint)
@@ -1526,7 +1556,9 @@ def recover_relational_staging(
     payload = json.loads(manifest_path.read_text(encoding="utf-8"))
     if payload.get("dataset_fingerprint") != dataset_fingerprint:
         raise RelationalGenerationError("staged relational dataset fingerprint mismatch")
-    return payload
+    if not isinstance(payload, dict):
+        raise RelationalGenerationError("staged relational manifest must be a JSON object")
+    return dict(payload)
 
 
 def _normalise_key_argument(
@@ -1567,13 +1599,20 @@ def validate_relational_tables(
         for relationship in bridge.relationships
         if isinstance(relationship, CompositeForeignKeySpec)
     )
-    all_simple = tuple({
-        (item.child_table, item.child_column, item.parent_table, item.parent_column): item
-        for item in (*foreign_keys, *bridge_simple)
-    }.values())
-    all_composite = tuple({
-        _relationship_token(item): item for item in (*composite_foreign_keys, *bridge_composite)
-    }.values())
+    all_simple: tuple[ForeignKeySpec, ...] = tuple(
+        {
+            (item.child_table, item.child_column, item.parent_table, item.parent_column): item
+            for item in (*foreign_keys, *bridge_simple)
+        }.values()
+    )
+    all_composite: tuple[CompositeForeignKeySpec, ...] = tuple(
+        {
+            _relationship_token(item): item for item in (*composite_foreign_keys, *bridge_composite)
+        }.values()
+    )
+    all_relationships: tuple[ForeignKeySpec | CompositeForeignKeySpec, ...] = (
+        all_simple + all_composite
+    )
     domains = tuple(key_domains)
     if not domains and primary_keys:
         domains = tuple(KeyDomainSpec(table, columns) for table, columns in primary_keys.items())
@@ -1647,25 +1686,25 @@ def validate_relational_tables(
                 population="populated_child_rows",
             )
         )
-    for relationship in (*all_simple, *all_composite):
+    for current_relationship in all_relationships:
         child_columns = (
-            (relationship.child_column,)
-            if isinstance(relationship, ForeignKeySpec)
-            else relationship.child_columns
+            (current_relationship.child_column,)
+            if isinstance(current_relationship, ForeignKeySpec)
+            else current_relationship.child_columns
         )
         parent_columns = (
-            (relationship.parent_column,)
-            if isinstance(relationship, ForeignKeySpec)
-            else relationship.parent_columns
+            (current_relationship.parent_column,)
+            if isinstance(current_relationship, ForeignKeySpec)
+            else current_relationship.parent_columns
         )
         check_id = (
-            f"relationship_metrics:{relationship.child_table}->{relationship.parent_table}:"
+            f"relationship_metrics:{current_relationship.child_table}->{current_relationship.parent_table}:"
             f"{','.join(child_columns)}"
         )
         if check_id in existing_ids:
             continue
-        child_rows = tables.get(relationship.child_table, ())
-        parent_rows = tables.get(relationship.parent_table, ())
+        child_rows = tables.get(current_relationship.child_table, ())
+        parent_rows = tables.get(current_relationship.parent_table, ())
         parent_values = {
             fingerprint(tuple(row.get(column) for column in parent_columns)) for row in parent_rows
         }
@@ -1686,9 +1725,7 @@ def validate_relational_tables(
                     "orphan_rows": len(populated_values) - matched,
                     "nullable_child_rows": len(child_values) - len(populated_values),
                     "parent_reference_rate": (
-                        len(referenced_parent_values) / len(parent_values)
-                        if parent_values
-                        else 1.0
+                        len(referenced_parent_values) / len(parent_values) if parent_values else 1.0
                     ),
                 },
                 method="left_semi_and_left_anti_join_equivalent",
@@ -1696,18 +1733,20 @@ def validate_relational_tables(
             )
         )
         existing_ids.add(check_id)
-        if relationship.cardinality == "one_to_one":
-            values = [
-                fingerprint(value)
-                for value in populated_values
-            ]
-            unique_id = f"cardinality:{relationship.child_table}->{relationship.parent_table}"
+        if current_relationship.cardinality == "one_to_one":
+            reference_fingerprints = [fingerprint(value) for value in populated_values]
+            unique_id = f"cardinality:{current_relationship.child_table}->{current_relationship.parent_table}"
             checks.append(
                 ValidationCheck(
                     unique_id,
-                    CheckStatus.PASS if len(values) == len(set(values)) else CheckStatus.FAIL,
+                    CheckStatus.PASS
+                    if len(reference_fingerprints) == len(set(reference_fingerprints))
+                    else CheckStatus.FAIL,
                     "one-to-one child references are unique",
-                    {"populated_child_rows": len(values), "distinct_references": len(set(values))},
+                    {
+                        "populated_child_rows": len(reference_fingerprints),
+                        "distinct_references": len(set(reference_fingerprints)),
+                    },
                     method="non_null_reference_uniqueness",
                 )
             )
@@ -1737,7 +1776,11 @@ def validate_relational_tables(
                 "bridge parent pairs are unique"
                 if distinct == len(pairs)
                 else "bridge parent pairs are duplicated",
-                {"rows": len(pairs), "distinct_pairs": distinct, "duplicate_pairs": len(pairs) - distinct},
+                {
+                    "rows": len(pairs),
+                    "distinct_pairs": distinct,
+                    "duplicate_pairs": len(pairs) - distinct,
+                },
                 method="composite_pair_uniqueness",
             )
         )
@@ -1760,25 +1803,27 @@ def validate_relational_tables(
             )
         )
     for (child, parent), expected in (expected_fanouts or {}).items():
-        relationship = next(
+        matched_relationship = next(
             (
                 item
-                for item in (*all_simple, *all_composite)
+                for item in all_relationships
                 if item.child_table == child and item.parent_table == parent
             ),
             None,
         )
-        if relationship is None:
-            raise RelationalGenerationError(f"expected fan-out has no relationship: {(child, parent)}")
+        if matched_relationship is None:
+            raise RelationalGenerationError(
+                f"expected fan-out has no relationship: {(child, parent)}"
+            )
         parent_columns = (
-            (relationship.parent_column,)
-            if isinstance(relationship, ForeignKeySpec)
-            else relationship.parent_columns
+            (matched_relationship.parent_column,)
+            if isinstance(matched_relationship, ForeignKeySpec)
+            else matched_relationship.parent_columns
         )
         child_columns = (
-            (relationship.child_column,)
-            if isinstance(relationship, ForeignKeySpec)
-            else relationship.child_columns
+            (matched_relationship.child_column,)
+            if isinstance(matched_relationship, ForeignKeySpec)
+            else matched_relationship.child_columns
         )
         counts: dict[str, int] = {
             fingerprint(tuple(row.get(column) for column in parent_columns)): 0

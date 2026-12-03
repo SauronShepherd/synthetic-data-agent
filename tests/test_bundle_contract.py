@@ -36,9 +36,7 @@ def test_pattern_task_receives_all_upstream_artifact_references() -> None:
 
 def test_relationship_task_forwards_shared_artifact_registry() -> None:
     resources = (ROOT / "bundle" / "resources.yml").read_text(encoding="utf-8")
-    block = resources.split("relationship_detector:", 1)[1].split(
-        "analyze_scope:", 1
-    )[0]
+    block = resources.split("relationship_detector:", 1)[1].split("analyze_scope:", 1)[0]
     assert "name: artifact_registry_table" in block
     assert "--artifact-registry-table" in block
     assert '"{{job.parameters.artifact_registry_table}}"' in block

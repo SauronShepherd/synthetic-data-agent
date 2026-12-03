@@ -97,7 +97,9 @@ def test_artifact_use_decisions_are_idempotent_and_run_scoped() -> None:
 def test_audit_events_are_append_only_and_run_scoped() -> None:
     repo = InMemoryStateRepository()
     create_run(repo, RunRecord("run-1", "req-1", "idem-1"))
-    event = AuditEvent("run-1", "profile_started", AuditLevel.INFO, "Profile started", metadata={"rows": 10})
+    event = AuditEvent(
+        "run-1", "profile_started", AuditLevel.INFO, "Profile started", metadata={"rows": 10}
+    )
     assert repo.record_audit_event(event) == event
     assert repo.record_audit_event(event) == event
     assert repo.list_audit_events("run-1") == (event, event)
@@ -124,7 +126,9 @@ def test_plan_versions_are_immutable_and_ordered() -> None:
     create_run(repo, RunRecord("run-1", "req-1", "run-idem-1"))
     plan = PlanRecord("plan-1", "req-1", "run-1", 1, "fp-1", "approved", "{}")
     assert repo.create_plan(plan) == repo.create_plan(plan)
-    corrected = PlanRecord("plan-2", "req-1", "run-1", 2, "fp-2", "draft", "{}", supersedes_plan_id="plan-1")
+    corrected = PlanRecord(
+        "plan-2", "req-1", "run-1", 2, "fp-2", "draft", "{}", supersedes_plan_id="plan-1"
+    )
     repo.create_plan(corrected)
     assert repo.list_plans("req-1") == (plan, corrected)
     with pytest.raises(StateError, match="different content"):
@@ -203,8 +207,11 @@ def test_every_declared_workflow_branch_is_executable(
     create_run(repo, RunRecord("run-branch", "req-branch", "idem-branch"))
     for expected_version, status in enumerate(statuses[1:]):
         run = repo.transition_run(
-            "run-branch", status, expected_version=expected_version,
-            actor="contract-test", reason="branch coverage",
+            "run-branch",
+            status,
+            expected_version=expected_version,
+            actor="contract-test",
+            reason="branch coverage",
         )
         assert run.status is status
     assert len(repo.list_transition_events("run-branch")) == len(statuses) - 1
@@ -242,7 +249,10 @@ def test_only_one_running_attempt_per_run_stage_is_allowed() -> None:
     with pytest.raises(StateError, match="running attempt"):
         repo.acquire_attempt(ExecutionAttempt("run-1", "attempt-2", "profile"))
     repo.complete_attempt("attempt-1", success=False, error_code="test")
-    assert repo.acquire_attempt(ExecutionAttempt("run-1", "attempt-2", "profile")).attempt_id == "attempt-2"
+    assert (
+        repo.acquire_attempt(ExecutionAttempt("run-1", "attempt-2", "profile")).attempt_id
+        == "attempt-2"
+    )
 
 
 def test_attempt_acquisition_rejects_unknown_runs() -> None:

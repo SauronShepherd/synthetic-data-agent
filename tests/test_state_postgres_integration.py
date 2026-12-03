@@ -32,7 +32,7 @@ def test_postgres_state_lifecycle() -> None:
     attempt_id = "attempt-" + uuid4().hex
     try:
         request = repository.create_request(
-            RequestRecord(request_id, "integration", "test", uuid4().hex, '{}')
+            RequestRecord(request_id, "integration", "test", uuid4().hex, "{}")
         )
         run = repository.create_run(RunRecord(run_id, request.request_id, uuid4().hex))
         assert request.request_id == run.request_id
@@ -49,7 +49,11 @@ def test_postgres_state_lifecycle() -> None:
         assert repository.create_plan(plan) == plan
         assert repository.get_plan(plan.plan_id) == plan
         audit_event = AuditEvent(
-            run_id, "integration_started", AuditLevel.INFO, "Integration started", metadata={"live": True}
+            run_id,
+            "integration_started",
+            AuditLevel.INFO,
+            "Integration started",
+            metadata={"live": True},
         )
         repository.record_audit_event(audit_event)
         assert repository.list_audit_events(run_id) == (audit_event,)
@@ -89,7 +93,9 @@ def test_postgres_state_lifecycle() -> None:
             "profile-fingerprint",
             "compatible profile reused",
         )
-        assert repository.record_artifact_use(artifact_use) == repository.record_artifact_use(artifact_use)
+        assert repository.record_artifact_use(artifact_use) == repository.record_artifact_use(
+            artifact_use
+        )
         assert repository.list_artifact_uses(run_id) == (artifact_use,)
         claimed = repository.acquire_attempt(
             ExecutionAttempt(run_id, attempt_id, "generate", worker_id="integration")

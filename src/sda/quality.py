@@ -51,7 +51,11 @@ class QualityReport:
             raise QualityError("quality technical disposition must be PASS or FAIL")
         if len({check.check_id for check in self.checks}) != len(self.checks):
             raise QualityError("quality check IDs must be unique")
-        expected = "FAIL" if any(check.status == "FAIL" and check.hard_gate for check in self.checks) else "PASS"
+        expected = (
+            "FAIL"
+            if any(check.status == "FAIL" and check.hard_gate for check in self.checks)
+            else "PASS"
+        )
         if self.technical_disposition != expected:
             raise QualityError("quality disposition does not match hard-gate checks")
         if self.soft_score is not None and not 0.0 <= self.soft_score <= 1.0:

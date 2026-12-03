@@ -66,7 +66,9 @@ def write_manifest(path: str, payload: dict[str, Any]) -> None:
         raise
 
 
-def build_generation_plan(args: argparse.Namespace, columns: tuple[ColumnGenerationSpec, ...]) -> GenerationPlan:
+def build_generation_plan(
+    args: argparse.Namespace, columns: tuple[ColumnGenerationSpec, ...]
+) -> GenerationPlan:
     """Reconstruct the exact approved plan represented by job parameters."""
     return GenerationPlan(
         plan_id=args.plan_id,

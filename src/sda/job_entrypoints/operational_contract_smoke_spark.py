@@ -99,7 +99,7 @@ def run_contract(args: argparse.Namespace) -> dict[str, object]:
             allowed_operations=("retry", "quarantine", "revoke"),
             budget=ResourceBudget(max_rows=100),
         )
-        receipt = guard.authorize(
+        safety_receipt = guard.authorize(
             run_id=args.run_id,
             operation="retry",
             target=args.run_id,
@@ -112,11 +112,11 @@ def run_contract(args: argparse.Namespace) -> dict[str, object]:
             denied = True
         return {
             "contract": "safety",
-            "authorized": receipt.status,
+            "authorized": safety_receipt.status,
             "unapproved_revoke_denied": denied,
         }
     approved = args.human_approved.lower() == "true"
-    receipt = evaluate_release(
+    release_receipt = evaluate_release(
         args.run_id,
         gates={
             "release_hygiene": True,
@@ -135,9 +135,9 @@ def run_contract(args: argparse.Namespace) -> dict[str, object]:
     )
     return {
         "contract": "release",
-        "status": receipt.status,
-        "failed_gates": receipt.failed_gates,
-        "candidate_id": receipt.candidate_id,
+        "status": release_receipt.status,
+        "failed_gates": release_receipt.failed_gates,
+        "candidate_id": release_receipt.candidate_id,
     }
 
 
@@ -147,9 +147,7 @@ def main() -> None:
     args = parse_args()
     output = QualifiedName.parse(args.output_table)
     spark = SparkSession.builder.getOrCreate()
-    spark.sql(
-        f"CREATE SCHEMA IF NOT EXISTS `{output.catalog}`.`{output.schema}`"
-    )
+    spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{output.catalog}`.`{output.schema}`")
     payload = run_contract(args)
     row = {
         "run_id": args.run_id,

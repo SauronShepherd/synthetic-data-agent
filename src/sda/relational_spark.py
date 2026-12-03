@@ -234,10 +234,16 @@ def _assign_relationship_spark(
     for index, child_column in enumerate(child_columns):
         parent_value = F.col(f"__sda_parent_value_{index}")
         child_spec = next(
-            (item for item in plan.columns if item.table == relationship.child_table and item.column == child_column),
+            (
+                item
+                for item in plan.columns
+                if item.table == relationship.child_table and item.column == child_column
+            ),
             None,
         )
-        data_type = child_spec.data_type if child_spec else parent.schema[parent_columns[index]].dataType
+        data_type = (
+            child_spec.data_type if child_spec else parent.schema[parent_columns[index]].dataType
+        )
         assigned = F.when(optional, _typed_null(F, data_type)).otherwise(parent_value)
         joined = joined.withColumn(child_column, assigned.cast(data_type))
     helper_columns = [
@@ -382,7 +388,12 @@ def generate_relational_spark(
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{catalog}`.`{schema_name}`")
     manifest_name = _manifest_name(manifest_table, run_id)
     if spark.catalog.tableExists(manifest_name.full_name):
-        existing = spark.table(manifest_name.quoted).where(F.col("dataset_fingerprint") == dataset_fp).limit(1).first()
+        existing = (
+            spark.table(manifest_name.quoted)
+            .where(F.col("dataset_fingerprint") == dataset_fp)
+            .limit(1)
+            .first()
+        )
         if existing is not None:
             return {
                 "status": "reused",
@@ -393,7 +404,9 @@ def generate_relational_spark(
                     for table in relational.plan.tables
                 },
             }
-        raise RelationalGenerationError("existing staging manifest has a different dataset fingerprint")
+        raise RelationalGenerationError(
+            "existing staging manifest has a different dataset fingerprint"
+        )
     bridge_by_table = {bridge.table: bridge for bridge in relational.bridge_tables}
     bridge_tokens = {
         token
@@ -418,7 +431,7 @@ def generate_relational_spark(
                 (bridge.right.parent_column,)
                 if isinstance(bridge.right, ForeignKeySpec)
                 else bridge.right.parent_columns,
-            )
+            ),
         )
     }
     frames: dict[str, Any] = {}
@@ -436,13 +449,21 @@ def generate_relational_spark(
                     relationship.parent_table,
                     _relationship_columns(relationship)[1],
                 )
-                if relationship.child_table == table and token not in deferred and token not in bridge_tokens:
-                    frame = _assign_relationship_spark(frame, frames, relationship, relational.plan, fanouts)
+                if (
+                    relationship.child_table == table
+                    and token not in deferred
+                    and token not in bridge_tokens
+                ):
+                    frame = _assign_relationship_spark(
+                        frame, frames, relationship, relational.plan, fanouts
+                    )
         for self_reference in relational.self_references:
             if self_reference.table == table:
                 key_domain = next(domain for domain in _domains if domain.table == table)
                 if len(key_domain.columns) != 1:
-                    raise RelationalGenerationError("Spark self-reference requires a single-column key")
+                    raise RelationalGenerationError(
+                        "Spark self-reference requires a single-column key"
+                    )
                 frame = _assign_self_reference_spark(
                     frame, self_reference, relational.plan, key_domain.columns[0]
                 )
@@ -464,9 +485,9 @@ def generate_relational_spark(
     for table in relational.plan.tables:
         destination = _staged_table_name(staging_schema, table, run_id)
         output = frames[table].drop("__sda_row_id")
-        output.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(
-            destination.quoted
-        )
+        output.write.format("delta").mode("overwrite").option(
+            "overwriteSchema", "true"
+        ).saveAsTable(destination.quoted)
         table_names[table] = destination.full_name
         table_counts[table] = output.count()
     key_domain_records = [
@@ -515,7 +536,9 @@ def generate_relational_spark(
     }
 
 
-def _join_condition(F: Any, left: Any, right: Any, left_columns: Sequence[str], right_columns: Sequence[str]) -> Any:
+def _join_condition(
+    F: Any, left: Any, right: Any, left_columns: Sequence[str], right_columns: Sequence[str]
+) -> Any:
     condition = None
     for left_column, right_column in zip(left_columns, right_columns, strict=True):
         equality = left[left_column] == right[right_column]
@@ -533,7 +556,9 @@ def validate_relational_spark(
 ) -> dict[str, Any]:
     """Validate relational Delta tables with distributed joins and aggregates."""
     F, _, _ = _spark_functions()
-    frames = {table: spark.table(QualifiedName.parse(name).quoted) for table, name in table_names.items()}
+    frames = {
+        table: spark.table(QualifiedName.parse(name).quoted) for table, name in table_names.items()
+    }
     checks: list[dict[str, Any]] = []
     for table, expected in (expected_counts or {}).items():
         actual = frames[table].count()
@@ -545,14 +570,27 @@ def validate_relational_spark(
                 "expected": expected,
             }
         )
-    for table, domain in ((domain.table, domain) for domain in _normalise_key_domains(relational.plan, _all_relationships(relational), relational.key_domains)):
+    for table, domain in (
+        (domain.table, domain)
+        for domain in _normalise_key_domains(
+            relational.plan, _all_relationships(relational), relational.key_domains
+        )
+    ):
         frame = frames[table]
-        null_condition = None
+        non_null_condition = None
         for column in domain.columns:
-            part = F.col(column).isNull()
-            null_condition = part if null_condition is None else null_condition | part
-        nulls = frame.where(null_condition).count()
-        duplicates = frame.where(~null_condition).groupBy(*domain.columns).count().where(F.col("count") > 1).count()
+            part = F.col(column).isNotNull()
+            non_null_condition = part if non_null_condition is None else non_null_condition & part
+        if non_null_condition is None:
+            raise RelationalGenerationError("key domain must contain at least one column")
+        nulls = frame.where(~non_null_condition).count()
+        duplicates = (
+            frame.where(non_null_condition)
+            .groupBy(*domain.columns)
+            .count()
+            .where(F.col("count") > 1)
+            .count()
+        )
         checks.append(
             {
                 "check_id": f"unique:{table}.({','.join(domain.columns)})",
@@ -568,10 +606,20 @@ def validate_relational_spark(
         populated_condition = None
         for column in child_columns:
             part = F.col(column).isNotNull()
-            populated_condition = part if populated_condition is None else populated_condition & part
+            populated_condition = (
+                part if populated_condition is None else populated_condition & part
+            )
         populated = child.where(populated_condition)
-        matched = populated.join(parent, _join_condition(F, populated, parent, child_columns, parent_columns), "left_semi").count()
-        orphans = populated.join(parent, _join_condition(F, populated, parent, child_columns, parent_columns), "left_anti").count()
+        matched = populated.join(
+            parent,
+            _join_condition(F, populated, parent, child_columns, parent_columns),
+            "left_semi",
+        ).count()
+        orphans = populated.join(
+            parent,
+            _join_condition(F, populated, parent, child_columns, parent_columns),
+            "left_anti",
+        ).count()
         total = child.count()
         nulls = total - populated.count()
         check_id = f"foreign_key:{relationship.child_table}.({','.join(child_columns)})"
@@ -606,10 +654,18 @@ def validate_relational_spark(
                 "duplicate_pairs": duplicate_pairs,
             }
         )
-    for child, child_column, parent, parent_column in (fanout_bounds or {}):
-        minimum, maximum = fanout_bounds[(child, child_column, parent, parent_column)]
-        counts = frames[child].groupBy(child_column).count().withColumnRenamed("count", "__sda_child_count")
-        parent_values = frames[parent].select(F.col(parent_column).alias("__sda_parent_value")).distinct()
+    bounds = fanout_bounds or {}
+    for child, child_column, parent, parent_column in bounds:
+        minimum, maximum = bounds[(child, child_column, parent, parent_column)]
+        counts = (
+            frames[child]
+            .groupBy(child_column)
+            .count()
+            .withColumnRenamed("count", "__sda_child_count")
+        )
+        parent_values = (
+            frames[parent].select(F.col(parent_column).alias("__sda_parent_value")).distinct()
+        )
         child_counts = counts.select(
             F.col(child_column).alias("__sda_parent_value"), F.col("__sda_child_count")
         )
@@ -643,60 +699,107 @@ def build_sda11_smoke_relational_plan(
 ) -> tuple[RelationalPlan, dict[str, int], dict[tuple[str, str], tuple[int, ...]]]:
     """Build the reproducible cross-feature fixture used by local and UC tests."""
     columns = (
-        ColumnGenerationSpec("customers", "customer_id", "string", nullable=False, model="identifier"),
+        ColumnGenerationSpec(
+            "customers", "customer_id", "string", nullable=False, model="identifier"
+        ),
         ColumnGenerationSpec("orders", "order_id", "string", nullable=False, model="identifier"),
         ColumnGenerationSpec("orders", "customer_id", "string", nullable=False, model="string"),
-        ColumnGenerationSpec("orders", "amount", "double", nullable=False, model="uniform", parameters={"min": 1, "max": 10}),
-        ColumnGenerationSpec("customer_note", "note_id", "string", nullable=False, model="identifier"),
-        ColumnGenerationSpec("customer_note", "customer_id", "string", nullable=True, model="string"),
-        ColumnGenerationSpec("customer_profile", "profile_id", "string", nullable=False, model="identifier"),
-        ColumnGenerationSpec("customer_profile", "customer_id", "string", nullable=False, model="string"),
-        ColumnGenerationSpec("products", "product_id", "string", nullable=False, model="identifier"),
-        ColumnGenerationSpec("customer_product", "link_id", "string", nullable=False, model="identifier"),
-        ColumnGenerationSpec("customer_product", "customer_id", "string", nullable=False, model="string"),
-        ColumnGenerationSpec("customer_product", "product_id", "string", nullable=False, model="string"),
-        ColumnGenerationSpec("employees", "employee_id", "string", nullable=False, model="identifier"),
+        ColumnGenerationSpec(
+            "orders",
+            "amount",
+            "double",
+            nullable=False,
+            model="uniform",
+            parameters={"min": 1, "max": 10},
+        ),
+        ColumnGenerationSpec(
+            "customer_note", "note_id", "string", nullable=False, model="identifier"
+        ),
+        ColumnGenerationSpec(
+            "customer_note", "customer_id", "string", nullable=True, model="string"
+        ),
+        ColumnGenerationSpec(
+            "customer_profile", "profile_id", "string", nullable=False, model="identifier"
+        ),
+        ColumnGenerationSpec(
+            "customer_profile", "customer_id", "string", nullable=False, model="string"
+        ),
+        ColumnGenerationSpec(
+            "products", "product_id", "string", nullable=False, model="identifier"
+        ),
+        ColumnGenerationSpec(
+            "customer_product", "link_id", "string", nullable=False, model="identifier"
+        ),
+        ColumnGenerationSpec(
+            "customer_product", "customer_id", "string", nullable=False, model="string"
+        ),
+        ColumnGenerationSpec(
+            "customer_product", "product_id", "string", nullable=False, model="string"
+        ),
+        ColumnGenerationSpec(
+            "employees", "employee_id", "string", nullable=False, model="identifier"
+        ),
         ColumnGenerationSpec("employees", "manager_id", "string", nullable=True, model="string"),
-        ColumnGenerationSpec("locations", "tenant_id", "string", nullable=False, model="identifier"),
-        ColumnGenerationSpec("locations", "location_number", "string", nullable=False, model="identifier"),
-        ColumnGenerationSpec("accounts", "account_id", "string", nullable=False, model="identifier"),
+        ColumnGenerationSpec(
+            "locations", "tenant_id", "string", nullable=False, model="identifier"
+        ),
+        ColumnGenerationSpec(
+            "locations", "location_number", "string", nullable=False, model="identifier"
+        ),
+        ColumnGenerationSpec(
+            "accounts", "account_id", "string", nullable=False, model="identifier"
+        ),
         ColumnGenerationSpec("accounts", "tenant_id", "string", nullable=False, model="string"),
-        ColumnGenerationSpec("accounts", "location_number", "string", nullable=False, model="string"),
-        ColumnGenerationSpec("account_events", "event_id", "string", nullable=False, model="identifier"),
-        ColumnGenerationSpec("account_events", "tenant_id", "string", nullable=False, model="string"),
-        ColumnGenerationSpec("account_events", "location_number", "string", nullable=False, model="string"),
+        ColumnGenerationSpec(
+            "accounts", "location_number", "string", nullable=False, model="string"
+        ),
+        ColumnGenerationSpec(
+            "account_events", "event_id", "string", nullable=False, model="identifier"
+        ),
+        ColumnGenerationSpec(
+            "account_events", "tenant_id", "string", nullable=False, model="string"
+        ),
+        ColumnGenerationSpec(
+            "account_events", "location_number", "string", nullable=False, model="string"
+        ),
         ColumnGenerationSpec("cycle_a", "a_id", "string", nullable=False, model="identifier"),
         ColumnGenerationSpec("cycle_a", "b_id", "string", nullable=False, model="string"),
         ColumnGenerationSpec("cycle_b", "b_id", "string", nullable=False, model="identifier"),
         ColumnGenerationSpec("cycle_b", "a_id", "string", nullable=False, model="string"),
     )
-    plan = GenerationPlan(
-        plan_id="sda11-relational-smoke",
-        plan_version=1,
-        request_id="sda11-smoke",
-        source_snapshot_ids=("sda11-fixture-snapshot",),
-        input_artifact_ids=("sda11-approved-graph",),
-        target_catalog=target_catalog,
-        target_schema=target_schema,
-        tables=(
-            "customers",
-            "orders",
-            "customer_note",
-            "customer_profile",
-            "products",
-            "customer_product",
-            "employees",
-            "locations",
-            "accounts",
-            "account_events",
-            "cycle_a",
-            "cycle_b",
-        ),
-        columns=columns,
-        budgets={"max_rows": 1000},
-    ).transition(PlanStatus.AWAITING_APPROVAL).transition(PlanStatus.APPROVED)
+    plan = (
+        GenerationPlan(
+            plan_id="sda11-relational-smoke",
+            plan_version=1,
+            request_id="sda11-smoke",
+            source_snapshot_ids=("sda11-fixture-snapshot",),
+            input_artifact_ids=("sda11-approved-graph",),
+            target_catalog=target_catalog,
+            target_schema=target_schema,
+            tables=(
+                "customers",
+                "orders",
+                "customer_note",
+                "customer_profile",
+                "products",
+                "customer_product",
+                "employees",
+                "locations",
+                "accounts",
+                "account_events",
+                "cycle_a",
+                "cycle_b",
+            ),
+            columns=columns,
+            budgets={"max_rows": 1000},
+        )
+        .transition(PlanStatus.AWAITING_APPROVAL)
+        .transition(PlanStatus.APPROVED)
+    )
     foreign_keys = (
-        ForeignKeySpec("orders", "customer_id", "customers", "customer_id", relationship_id="orders-customers"),
+        ForeignKeySpec(
+            "orders", "customer_id", "customers", "customer_id", relationship_id="orders-customers"
+        ),
         ForeignKeySpec(
             "customer_note",
             "customer_id",
@@ -706,9 +809,28 @@ def build_sda11_smoke_relational_plan(
             optional_rate=0.5,
             relationship_id="notes-customers",
         ),
-        ForeignKeySpec("customer_profile", "customer_id", "customers", "customer_id", cardinality="one_to_one", relationship_id="profile-customers"),
-        ForeignKeySpec("customer_product", "customer_id", "customers", "customer_id", relationship_id="bridge-customers"),
-        ForeignKeySpec("customer_product", "product_id", "products", "product_id", relationship_id="bridge-products"),
+        ForeignKeySpec(
+            "customer_profile",
+            "customer_id",
+            "customers",
+            "customer_id",
+            cardinality="one_to_one",
+            relationship_id="profile-customers",
+        ),
+        ForeignKeySpec(
+            "customer_product",
+            "customer_id",
+            "customers",
+            "customer_id",
+            relationship_id="bridge-customers",
+        ),
+        ForeignKeySpec(
+            "customer_product",
+            "product_id",
+            "products",
+            "product_id",
+            relationship_id="bridge-products",
+        ),
         ForeignKeySpec("cycle_a", "b_id", "cycle_b", "b_id", relationship_id="cycle-a-b"),
         ForeignKeySpec("cycle_b", "a_id", "cycle_a", "a_id", relationship_id="cycle-b-a"),
     )
@@ -796,7 +918,7 @@ def build_sda11_smoke_relational_plan(
         "cycle_a": 2,
         "cycle_b": 3,
     }
-    fanouts = {("orders", "customers"): (3, 0, 1, 6)}
+    fanouts: dict[tuple[str, str], tuple[int, ...]] = {("orders", "customers"): (3, 0, 1, 6)}
     return relational, counts, fanouts
 
 

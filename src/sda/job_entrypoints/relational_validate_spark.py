@@ -80,9 +80,7 @@ def main() -> None:
             if column not in manifest_columns
         }
         for column, data_type in missing_columns.items():
-            spark.sql(
-                f"ALTER TABLE {manifest_name.quoted} ADD COLUMNS ({column} {data_type})"
-            )
+            spark.sql(f"ALTER TABLE {manifest_name.quoted} ADD COLUMNS ({column} {data_type})")
         existing = spark.table(manifest_name.quoted).limit(1).first()
         if existing is not None:
             status = "VALIDATED" if report["status"] == "PASS" else "GENERATED_AWAITING_VALIDATION"

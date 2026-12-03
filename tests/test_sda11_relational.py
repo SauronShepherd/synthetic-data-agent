@@ -57,9 +57,7 @@ def test_relational_fixture_is_reproducible_and_structurally_valid() -> None:
         orders_by_customer[row["customer_id"]] += 1
     assert 0 in orders_by_customer.values()
     assert max(orders_by_customer.values()) == 6
-    bridge_pairs = {
-        (row["customer_id"], row["product_id"]) for row in first["customer_product"]
-    }
+    bridge_pairs = {(row["customer_id"], row["product_id"]) for row in first["customer_product"]}
     assert len(bridge_pairs) == len(first["customer_product"])
     profiles = [row["customer_id"] for row in first["customer_profile"]]
     assert len(profiles) == len(set(profiles))
@@ -169,9 +167,9 @@ def test_manifest_stages_retries_and_separates_validation_from_approval(tmp_path
     assert manifest.status is RelationalDatasetStatus.GENERATED_AWAITING_VALIDATION
     staged = stage_relational_dataset(str(tmp_path), manifest, tables)
     assert staged == manifest.staging_namespace
-    assert recover_relational_staging(str(tmp_path), "retry-1", manifest.dataset_fingerprint)["status"] == (
-        "GENERATED_AWAITING_VALIDATION"
-    )
+    assert recover_relational_staging(str(tmp_path), "retry-1", manifest.dataset_fingerprint)[
+        "status"
+    ] == ("GENERATED_AWAITING_VALIDATION")
     report = validate_relational_tables(
         tables,
         key_domains=relational.key_domains,
@@ -205,4 +203,6 @@ def test_composite_partial_null_is_not_an_optional_relationship() -> None:
 def test_spark_adapter_does_not_collect_key_domains() -> None:
     source = Path("src/sda/relational_spark.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
-    assert not any(isinstance(node, ast.Attribute) and node.attr == "collect" for node in ast.walk(tree))
+    assert not any(
+        isinstance(node, ast.Attribute) and node.attr == "collect" for node in ast.walk(tree)
+    )

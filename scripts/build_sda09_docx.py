@@ -85,7 +85,9 @@ def add_page_number(paragraph) -> None:
 def add_hyperlink(paragraph, label: str, url: str) -> None:
     part = paragraph.part
     relationship = part.relate_to(
-        url, "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink", is_external=True
+        url,
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink",
+        is_external=True,
     )
     hyperlink = OxmlElement("w:hyperlink")
     hyperlink.set(qn("r:id"), relationship)

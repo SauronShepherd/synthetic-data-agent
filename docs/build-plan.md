@@ -1,10 +1,14 @@
 # Synthetic Data Agent: Complete Build Plan
 
-Status: historical implementation backlog; current release baseline is SDA 00–08 (`0.8.0.dev0`)
+Status: living implementation backlog; the article series runs from SDA 01 through SDA 20.
+The article repository currently marks SDA 01–12 as published; SDA 13–20 remain draft
+articles while their implementation contracts are reviewed. That metadata is distinct from
+production readiness and from successful public deployment.
 
-This document is the implementation backlog derived from the SDA 01–07 article
-documents and the current repository. The articles are treated as requirements and
-design evidence; the repository is the source of truth for what is currently present.
+This document is the implementation backlog derived from the complete SDA 01–20
+article series and the current repository. The articles are treated as requirements
+and design evidence; the repository and its executed tests are the source of truth
+for what is currently present.
 
 ## 1. Baseline and definition of done
 
@@ -21,9 +25,9 @@ design evidence; the repository is the source of truth for what is currently pre
   local contracts and tests.
 - [x] Generation-plan, validation-report, and publication artifact types are registered
   in the durable artifact taxonomy.
-- [x] The local suite passes: `449 passed, 5 skipped` on the current SDA-08
-  baseline. The five skips are environment-dependent Spark tests; Databricks dev
-  evidence covers the governed Spark paths separately.
+- [x] The local suite is the regression gate. Environment-dependent Spark and
+  PostgreSQL tests record explicit skip reasons; governed Databricks smoke runs
+  cover the bounded Spark paths separately.
 - [x] The executable local slice includes immutable approved plans, deterministic
   standalone/relational generation, validation/privacy/publication gates, durable
   SQLite workflow state, bounded streaming replay/checkpoints, topology constraints,
@@ -181,7 +185,12 @@ design evidence; the repository is the source of truth for what is currently pre
 - [ ] Add scale tests for skew, high fan-out, zero-child preservation, and driver-memory
   safety; prohibit collecting production-scale key domains to the driver.
 
-## 6. Streaming generator (SDA 12)
+## 6. Streaming contracts (supporting capability; no dedicated article)
+
+The repository retains bounded streaming contracts as a cross-cutting capability.
+The numbered article sequence maps SDA 12 to topology, not streaming; streaming
+must therefore remain described as implementation support rather than as a
+mislabelled article requirement.
 
 - [ ] Define bounded, accelerated-logical-time, and continuous execution modes.
 - [ ] Model event rate, inter-arrival distribution, bursts, quiet periods, seasonality,
@@ -198,7 +207,7 @@ design evidence; the repository is the source of truth for what is currently pre
 - [ ] Add controlled Databricks Structured Streaming integration tests; never claim
   continuous-mode readiness from local unit tests alone.
 
-## 7. Topology generator (SDA 13)
+## 7. Topology generator (SDA 12)
 
 - [ ] Define graph semantics and topology plan: directed/undirected, simple/multigraph,
   bipartite, temporal edges, node/edge populations, degree targets, components,
@@ -219,7 +228,7 @@ design evidence; the repository is the source of truth for what is currently pre
   loops/duplicates, missing endpoints, capacity overflow, impossible connectivity,
   pre-node events, and forbidden cycles.
 
-## 8. Controlled noise (SDA 14)
+## 8. Controlled noise (SDA 13)
 
 - [x] Implement immutable clean-baseline references plus `NoisePlan`, profile, budget,
   seed, mutation ordering, protected invariants, expected detector, and truth-ledger
@@ -236,7 +245,7 @@ design evidence; the repository is the source of truth for what is currently pre
   completeness, clean-baseline immutability, reversibility where supported, and
   expected validator detections.
 
-## 9. Quality, privacy, approval, and publication (SDA 15)
+## 9. Quality, privacy, approval, and publication (SDA 14)
 
 - [x] Implement check contracts with `PASS`, `WARN`, `FAIL`, `NOT_APPLICABLE`, method,
   evidence refs, thresholds, freshness, population, unsupported reason, and severity.
@@ -253,26 +262,29 @@ design evidence; the repository is the source of truth for what is currently pre
 - [ ] Add adversarial tests proving fail-closed behavior, stale evidence rejection,
   unauthorized publication denial, privacy failures, and partial-write recovery.
 
-## 10. Exploration and operations (SDA 16–20)
+## 10. Exploration and operations (SDA 15–20)
 
-- [ ] Publish only approved datasets and curated validation views to Genie; define grain,
-  joins, synonyms, governed SQL, dataset-version defaults, and intended-use context.
+- [ ] Publish only approved datasets and curated validation views to Genie (SDA 15);
+  define grain, joins, synonyms, governed SQL, dataset-version defaults, and
+  intended-use context.
 - [ ] Add benchmark questions, ambiguity/clarification tests, prohibited questions,
-  permission-boundary tests, stale/revoked evidence behavior, and answer provenance.
+  permission-boundary tests, stale/revoked evidence behavior, and answer provenance
+  (SDA 15).
 - [ ] Implement the control center for runs, plans, artifacts, validation, approvals,
-  lineage, costs, freshness, incidents, and publication state.
-- [ ] Define AI/tool gateway policies, model allowlists, MCP/tool permissions, rate and
-  spend limits, secret handling, request/response audit, redaction, and denial tests.
-- [ ] Add security controls: least-privilege UC grants, service principals, network and
-  secret boundaries, PII-safe logs, retention, audit export, and threat-model review.
-- [ ] Add cost controls: per-run row/event/graph budgets, warehouse/cluster caps,
-  timeout/cancellation, shuffle/storage estimates, and budget-exceeded behavior.
-- [ ] Add observability: structured logs, metrics, traces/correlation IDs, stage latency,
-  throughput, retries, evidence freshness, drift, validation failures, and alerts.
-- [ ] Add runbooks for failed jobs, stale leases, corrupt checkpoints, failed migrations,
-  revoked publications, data-quality incidents, and rollback/recovery drills.
+  lineage, costs, freshness, incidents, and publication state (SDA 16).
+- [ ] Define the dashboard, Genie, and action surfaces and keep their permissions
+  separate (SDA 17).
+- [ ] Define AI/tool gateway policies, model allowlists, MCP/tool permissions, rate
+  and spend limits, secret handling, request/response audit, redaction, and denial
+  tests (SDA 18).
+- [ ] Add security controls: least-privilege UC grants, service principals, network
+  and secret boundaries, PII-safe logs, retention, audit export, and threat-model
+  review (SDA 19).
+- [ ] Add cost controls, observability, and runbooks for failed jobs, stale leases,
+  corrupt checkpoints, failed migrations, revoked publications, data-quality
+  incidents, and rollback/recovery drills (SDA 19).
 - [ ] Add release smoke tests for one authorized successful run and one denied unsafe
-  run across the deployed bundle.
+  run across the deployed bundle (SDA 20).
 
 ## 11. Cross-cutting test and acceptance checklist
 
@@ -300,14 +312,15 @@ design evidence; the repository is the source of truth for what is currently pre
 ## 12. Recommended execution order
 
 1. Close SDA 07 contracts, bundle wiring, documentation, and tests.
-2. Implement durable state and the immutable generation-plan/state machine.
-3. Build standalone generation v1 and validation/privacy gates.
-4. Extend to relational generation v2 and publication.
-5. Add streaming with checkpoint/replay proof.
-6. Add topology generation and validation.
-7. Add controlled noise and negative-testing workflows.
-8. Add Genie/control center, gateway, security, cost, audit, and operations.
-9. Run full integration, recovery, performance, privacy, and release acceptance.
+2. Implement durable state and the immutable generation-plan/state machine (SDA 08–09).
+3. Build standalone generation v1 (SDA 10).
+4. Extend to relational generation v2 and publication boundaries (SDA 11).
+5. Add topology generation and validation (SDA 12).
+6. Add controlled noise and negative-testing workflows (SDA 13).
+7. Add quality, privacy, approval, and publication evidence (SDA 14).
+8. Add Genie, the control center, dashboards, gateway, and safe operations (SDA 15–19).
+9. Close the release gates and recovery evidence (SDA 20).
+10. Run full integration, recovery, performance, privacy, and release acceptance.
 
 Each step is complete only when its artifacts, migrations, bundle resources, tests,
 documentation, observability, and failure behavior are delivered together.

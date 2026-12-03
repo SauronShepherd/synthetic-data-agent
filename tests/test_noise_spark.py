@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from sda.noise_spark import NoiseSparkError, noise_table_names
@@ -15,3 +17,14 @@ def test_noise_destinations_keep_clean_and_noisy_baselines_separate() -> None:
 def test_noise_destinations_reject_unsafe_schema() -> None:
     with pytest.raises(NoiseSparkError, match="catalog.schema"):
         noise_table_names("sda_dev", "run")
+
+
+def test_noise_selection_avoids_unpartitioned_window_and_driver_collection() -> None:
+    source = (Path(__file__).parents[1] / "src" / "sda" / "noise_spark.py").read_text(
+        encoding="utf-8"
+    )
+
+    assert "row_number().over" not in source
+    assert '.orderBy(F.col("__selection_key"), F.col("record_id"))' in source
+    assert 'clean.join(selected, on="record_id", how="left")' in source
+    assert ".collect(" not in source

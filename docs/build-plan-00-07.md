@@ -1,4 +1,8 @@
-# Synthetic Data Agent Articles 00–07: Complete Build and Execution Plan
+# Historical archive: Synthetic Data Agent Articles 00–07 build plan
+
+This file preserves the original 00–07 planning snapshot. The current series
+mapping and acceptance boundary live in `docs/build-plan.md` and
+`docs/acceptance-matrix.md`.
 
 This plan is the executable scope for the series charter (Article 00/index) and
 Articles 01–07. It distinguishes article instructions from implementation

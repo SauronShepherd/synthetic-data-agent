@@ -24,9 +24,7 @@ def _fixture_prefix(catalog: str, schema: str, suffix: str) -> str:
     return f"{catalog}.{schema}.sda07_{suffix}"
 
 
-def cleanup_fixture(
-    spark: _SparkSessionLike, catalog: str, schema: str, suffix: str
-) -> None:
+def cleanup_fixture(spark: _SparkSessionLike, catalog: str, schema: str, suffix: str) -> None:
     """Drop only the two tables owned by this run-scoped fixture.
 
     The integration schema is intentionally shared by concurrent or historical
