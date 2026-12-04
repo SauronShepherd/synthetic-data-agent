@@ -238,6 +238,18 @@ class FakeExecutor:
                     "tag_value": "customer",
                 },
             )
+        if "information_schema.table_privileges" in sql_lower:
+            return (
+                {
+                    "catalog": "main",
+                    "schema": "sales",
+                    "name": "customers",
+                    "grantee": "analyst",
+                    "privilege_type": "SELECT",
+                    "is_grantable": "NO",
+                    "grantor": "data_engineering",
+                },
+            )
         if "information_schema.table_constraints" in sql_lower:
             return (
                 {
@@ -282,6 +294,8 @@ def test_information_schema_adapter_reads_real_query_results() -> None:
     assert table.table_tags == ("domain=customer",)
     assert table.columns[1].tags == ("pii=email",)
     assert table.constraints[0].name == "pk_customers"
+    assert table.privileges[0].grantee == "analyst"
+    assert table.privileges[0].privilege_type == "SELECT"
     assert table.relationship_hints == ("PRIMARY KEY:customer_id",)
     assert any("information_schema.tables" in query.lower() for query in executor.queries)
 

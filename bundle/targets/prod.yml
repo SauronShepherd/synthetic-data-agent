@@ -37,6 +37,8 @@ targets:
       sda_relationship_output_table: workspace.sda_prod.relationship_analysis_scope
       sda_graph_output_table: workspace.sda_prod.dependency_graph_scope
       catalog_name: workspace
+      sda_stream_checkpoint_schema: sda_prod
+      sda_stream_checkpoint_volume: /Volumes/workspace/sda_prod/sda_stream_checkpoints
       sda_allow_best_effort_snapshot: "false"
       sda_allow_profile_schema_create: "false"
       sda_profile_source_table: workspace.sda_prod.controlled_profile

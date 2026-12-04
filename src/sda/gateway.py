@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass
+
+from sda.artifacts.fingerprint import fingerprint
 
 
 class GatewayDenied(PermissionError):
@@ -44,3 +47,44 @@ class GatewayBudget:
             raise GatewayDenied("gateway cost budget exceeded")
         self.requests += 1
         self.estimated_cost += estimated_cost
+
+
+@dataclass(frozen=True, slots=True)
+class GatewayExecutionReceipt:
+    """Raw-prompt-free result of an approved deterministic provider call."""
+
+    request_id: str
+    service: str
+    selected_model: str
+    response_fingerprint: str
+    policy_fingerprint: str
+
+
+class DeterministicProviderGateway:
+    """Exercise the provider seam without making an uncontrolled network call."""
+
+    def __init__(self, budget: GatewayBudget) -> None:
+        self._budget = budget
+
+    def execute(
+        self,
+        *,
+        request_id: str,
+        service: str,
+        model: str,
+        prompt: str,
+        estimated_cost: float = 0.0,
+    ) -> GatewayExecutionReceipt:
+        if not request_id.strip() or not service.strip() or not prompt.strip():
+            raise GatewayDenied("gateway execution identity and prompt are required")
+        self._budget.authorize(model=model, tool=service, estimated_cost=estimated_cost)
+        prompt_fingerprint = hashlib.sha256(prompt.encode("utf-8")).hexdigest()
+        return GatewayExecutionReceipt(
+            request_id=request_id,
+            service=service,
+            selected_model=model,
+            response_fingerprint=fingerprint(
+                {"request_id": request_id, "model": model, "prompt": prompt_fingerprint}
+            ),
+            policy_fingerprint=fingerprint(self._budget.policy),
+        )

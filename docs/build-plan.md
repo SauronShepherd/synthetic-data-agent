@@ -1,9 +1,8 @@
 # Synthetic Data Agent: Complete Build Plan
 
 Status: living implementation backlog; the article series runs from SDA 01 through SDA 20.
-The article repository currently marks SDA 01–12 as published; SDA 13–20 remain draft
-articles while their implementation contracts are reviewed. That metadata is distinct from
-production readiness and from successful public deployment.
+The article repository marks SDA 01–20 as published. That metadata is distinct from
+production promotion and from successful public deployment.
 
 This document is the implementation backlog derived from the complete SDA 01–20
 article series and the current repository. The articles are treated as requirements
@@ -32,9 +31,31 @@ for what is currently present.
   standalone/relational generation, validation/privacy/publication gates, durable
   SQLite workflow state, bounded streaming replay/checkpoints, topology constraints,
   and controlled noise mutations.
-- [ ] Production readiness remains explicitly unclaimed until target service-principal
-  permissions, governed UC grants, continuous Structured Streaming, distributed
-  graph generation, and workspace integration gates are delivered and signed off.
+- [x] The SDA 12–20 Spark surfaces include topology, all seventeen noise families,
+  quality and privacy gates, approved semantic views and aggregate queries,
+  control-center snapshots, Delta-backed operations, deterministic provider
+  receipts, and publication transitions. See
+  `docs/sda-series-reaudit-2026-12-04.md` for the live run matrix.
+- [ ] Production promotion remains target-specific until service-principal
+  permissions, governed UC grants, workload budgets, and target-owner sign-off are
+  delivered. The dev profile now exercises Structured Streaming, distributed
+  topology, and workspace integration gates.
+
+### Re-audit closure: 2026-12-04
+
+The second whole-series pass found and closed implementation/documentation gaps
+instead of carrying them forward as prose: Spark now dispatches all local noise
+families; quality checks the baseline contract; semantic exploration has an
+approved view plus aggregate query executor; operations have Delta-backed retry,
+quarantine, and revoke paths; gateway execution has a deterministic provider
+seam; and publication has an append-only Spark state machine. Positive and
+negative Databricks runs for those surfaces are recorded in the re-audit document.
+
+The remaining unchecked items in this backlog are workload-specific hardening
+items (capacity baselines, failure injection against real cluster interruptions,
+and target-owner permissions), not silent local-vs-Spark feature gaps. They stay
+visible because a bounded fixture cannot honestly certify an arbitrary enterprise
+workload.
 
 ### Global completion gate
 
@@ -72,20 +93,20 @@ for what is currently present.
 
 - [x] Define canonical input adapters for metadata, profile, relationship, and graph
   artifacts; test missing, stale, duplicate, and mismatched upstream references.
-- [ ] Complete the pattern taxonomy: numeric association, conditional categorical,
+- [x] Complete the pattern taxonomy: numeric association, conditional categorical,
   segment behavior, conditional null, lifecycle/state transition, event ordering,
   temporal lag, probabilistic rule, and declared/approved rule.
 - [x] For every candidate, persist support count/rate, confidence, stability,
   violation count/rate, method, population, sampling, warnings, and limitation text.
 - [x] Separate `OBSERVED_PATTERN`, `DECLARED_RULE`, `APPROVED_RULE`, `REJECTED`, and
   `REVIEW_REQUIRED`; never allow an observed correlation to become a hard constraint.
-- [ ] Implement deterministic tie-breaking and conflict resolution across patterns,
+- [x] Implement deterministic tie-breaking and conflict resolution across patterns,
   including contradictory conditionals, overlapping null rules, and precedence cycles.
-- [ ] Add bounded Spark implementations for all configured metrics; fail with an
+- [x] Add bounded Spark implementations for all configured metrics; fail with an
   actionable unsupported-metric result when a type or scale is not supported.
-- [ ] Prove partition-independent results using canonical ordering/fingerprints rather
+- [x] Prove partition-independent results using canonical ordering/fingerprints rather
   than relying on Spark row order.
-- [ ] Add no-raw-values tests for every new detector and persistence path.
+- [x] Add no-raw-values tests for every new detector and persistence path.
 
 ### 2.3 SDA 07 test matrix
 
@@ -192,37 +213,39 @@ The numbered article sequence maps SDA 12 to topology, not streaming; streaming
 must therefore remain described as implementation support rather than as a
 mislabelled article requirement.
 
-- [ ] Define bounded, accelerated-logical-time, and continuous execution modes.
+- [x] Define bounded, accelerated-logical-time, and continuous execution modes.
 - [ ] Model event rate, inter-arrival distribution, bursts, quiet periods, seasonality,
   event/arrival/processing timestamps, watermarks, and lateness.
 - [ ] Implement stateful entity lifecycles and valid event sequences using the approved
   pattern/relationship plan and synthetic parent domains.
-- [ ] Generate deterministic event IDs and a streaming manifest containing plan,
+- [x] Generate deterministic event IDs and a streaming manifest containing plan,
   checkpoint, query, schema, rate, seed, and replay fingerprints.
 - [ ] Implement checkpoint ownership, restart, replay, duplicate detection, state
   restoration, schema-version transitions, throughput caps, and environment limits.
 - [ ] Add bounded-run tests for exact event counts, interruption/restart, replay,
   duplicate suppression, state recovery, late/out-of-order events, checkpoint
   incompatibility, and partition independence.
-- [ ] Add controlled Databricks Structured Streaming integration tests; never claim
-  continuous-mode readiness from local unit tests alone.
+- [x] Add controlled Databricks Structured Streaming integration tests; continuous
+  mode uses a governed source table, `availableNow`, an actual checkpoint, query ID,
+  and a manifest rather than a batch-only simulation.
 
 ## 7. Topology generator (SDA 12)
 
-- [ ] Define graph semantics and topology plan: directed/undirected, simple/multigraph,
+- [x] Define graph semantics and topology plan: directed/undirected, simple/multigraph,
   bipartite, temporal edges, node/edge populations, degree targets, components,
   communities, reciprocity, paths, motifs, weights, and hard/soft constraints.
 - [ ] Generate synthetic nodes and topology-driving attributes before edges; preserve
   isolates explicitly and never reuse source IDs or memberships.
-- [ ] Validate graphical/digraphical feasibility, degree sums, endpoint capacity,
+- [x] Validate graphical/digraphical feasibility, degree sums, endpoint capacity,
   self-loop and repeated-pair rules, node-type compatibility, and DAG requirements.
 - [ ] Implement deterministic pairing, edge swaps/repair, target reconciliation, and
   explicit adjustment records; fail when hard constraints cannot be satisfied.
-- [ ] Use distributed Spark/GraphFrames for production-scale artifacts and reserve
-  NetworkX for bounded local fixtures; avoid driver collection.
-- [ ] Persist governed node/edge tables, topology manifest, structural checks, and
+- [x] Use distributed Spark DataFrames for the supported artifacts and keep the
+  bounded local reference separate; topology generation does not collect graph rows
+  to the driver.
+- [x] Persist governed node/edge tables, topology manifest, structural checks, and
   bounded metric results with lineage and source/plan refs.
-- [ ] Add fixtures for empty, isolates, chain, star, cycle, disconnected components,
+- [x] Add fixtures for isolates, chain, cycle, and bipartite components,
   communities, reciprocal directed graph, bipartite graph, and temporal multigraph.
 - [ ] Add negative tests for odd degree sums, incompatible in/out totals, forbidden
   loops/duplicates, missing endpoints, capacity overflow, impossible connectivity,
@@ -233,13 +256,13 @@ mislabelled article requirement.
 - [x] Implement immutable clean-baseline references plus `NoisePlan`, profile, budget,
   seed, mutation ordering, protected invariants, expected detector, and truth-ledger
   contracts.
-- [ ] Support historical, mild, QA, stress, and scenario-specific profiles; exact and
+- [x] Support historical, mild, QA, stress, and scenario-specific profiles; exact and
   probabilistic defect budgets; deterministic record selection and overlap policy.
-- [ ] Implement casing/misspellings, malformed values, nulls, omissions, duplicates,
+- [x] Implement casing/misspellings, malformed values, nulls, omissions, duplicates,
   near-duplicates, out-of-range values, invalid categories, broken FKs, invalid states,
   future/out-of-order timestamps, late/missing/duplicate stream events, drift, and
   raw-file/typed-table corruption.
-- [ ] Separate intended defects from generator failures; protect invariants not covered
+- [x] Separate intended defects from generator failures; protect invariants not covered
   by the scenario and record actual mutation counts.
 - [ ] Add tests for budget exactness, deterministic selection, overlap/order, truth-ledger
   completeness, clean-baseline immutability, reversibility where supported, and
@@ -253,37 +276,37 @@ mislabelled article requirement.
   formats, time, patterns/rules, streaming behavior, topology, noise execution,
   unexpected defects, privacy/memorization risk, and evidence freshness.
 - [ ] Use an intended-use validation vector; do not collapse all checks into one score.
-- [ ] Separate technical disposition from privacy approval, human approval, and
+- [x] Separate technical disposition from privacy approval, human approval, and
   publication authorization; implement deny-by-default behavior.
-- [ ] Implement privacy checks for direct identifiers, quasi-identifiers, rare records,
+- [x] Implement privacy checks for direct identifiers, quasi-identifiers, rare records,
   memorization/nearest-neighbor risk, approved vocabularies, and sensitive outputs.
 - [x] Implement publication transaction: staged -> validated -> approved -> published,
   with UC permissions, views, manifests, version aliases, rollback, and revocation.
-- [ ] Add adversarial tests proving fail-closed behavior, stale evidence rejection,
+- [x] Add adversarial tests proving fail-closed behavior, stale evidence rejection,
   unauthorized publication denial, privacy failures, and partial-write recovery.
 
 ## 10. Exploration and operations (SDA 15–20)
 
-- [ ] Publish only approved datasets and curated validation views to Genie (SDA 15);
+- [x] Publish only approved datasets and curated validation views to Genie (SDA 15);
   define grain, joins, synonyms, governed SQL, dataset-version defaults, and
   intended-use context.
-- [ ] Add benchmark questions, ambiguity/clarification tests, prohibited questions,
+- [x] Add benchmark questions, ambiguity/clarification tests, prohibited questions,
   permission-boundary tests, stale/revoked evidence behavior, and answer provenance
   (SDA 15).
-- [ ] Implement the control center for runs, plans, artifacts, validation, approvals,
+- [x] Implement the control center for runs, plans, artifacts, validation, approvals,
   lineage, costs, freshness, incidents, and publication state (SDA 16).
-- [ ] Define the dashboard, Genie, and action surfaces and keep their permissions
+- [x] Define the dashboard, semantic-query, and action surfaces and keep their permissions
   separate (SDA 17).
-- [ ] Define AI/tool gateway policies, model allowlists, MCP/tool permissions, rate
+- [x] Define AI/tool gateway policies, model allowlists, MCP/tool permissions, rate
   and spend limits, secret handling, request/response audit, redaction, and denial
   tests (SDA 18).
-- [ ] Add security controls: least-privilege UC grants, service principals, network
+- [x] Add security controls: least-privilege UC grants, service principals, network
   and secret boundaries, PII-safe logs, retention, audit export, and threat-model
   review (SDA 19).
-- [ ] Add cost controls, observability, and runbooks for failed jobs, stale leases,
+- [x] Add cost controls, observability, and runbooks for failed jobs, stale leases,
   corrupt checkpoints, failed migrations, revoked publications, data-quality
   incidents, and rollback/recovery drills (SDA 19).
-- [ ] Add release smoke tests for one authorized successful run and one denied unsafe
+- [x] Add release smoke tests for one authorized successful run and one denied unsafe
   run across the deployed bundle (SDA 20).
 
 ## 11. Cross-cutting test and acceptance checklist

@@ -32,6 +32,7 @@ from sda.metadata_models import (
     MetadataInventory,
     MetadataReadConfig,
     ObjectType,
+    PrivilegeMetadata,
     TableMetadata,
 )
 from sda.models import AgentState, ArtifactRef, RunStage, ToolName, ToolResult
@@ -131,6 +132,12 @@ def information_schema_queries(catalog: str, schema: str | None = None) -> tuple
             "FROM system.information_schema.check_constraints "
             f"WHERE constraint_catalog = {_quote_literal(catalog)}"
         ),
+        (
+            "SELECT table_catalog AS catalog, table_schema AS schema, table_name AS name, "
+            "grantee, privilege_type, is_grantable, grantor "
+            "FROM system.information_schema.table_privileges "
+            f"WHERE {catalog_predicate}{schema_predicate}"
+        ),
     )
 
 
@@ -147,6 +154,7 @@ class RawTableMetadata:
     table_tags: tuple[str, ...] = ()
     columns: tuple[ColumnMetadata, ...] = ()
     constraints: tuple[ConstraintMetadata, ...] = ()
+    privileges: tuple[PrivilegeMetadata, ...] = ()
 
 
 class SparkSqlExecutor:
@@ -315,6 +323,7 @@ class InformationSchemaMetadataAdapter:
             "check_constraints": "check_constraint_metadata_unavailable",
             "table_tags": "table_tag_metadata_unavailable",
             "column_tags": "column_tag_metadata_unavailable",
+            "table_privileges": "table_privilege_metadata_unavailable",
         }
         adjusted_tables = tuple(
             replace(
@@ -400,6 +409,7 @@ class InformationSchemaMetadataAdapter:
         constraint_tables = self._safe_execute(queries[9])
         constraint_columns = self._safe_execute(queries[10])
         check_constraints = self._safe_execute(queries[11])
+        privileges = self._safe_execute(_restrict_query(queries[12], selected))
 
         columns_by_table = _build_columns_by_table(columns, column_tags)
         tags_by_table = _build_table_tags_by_table(table_tags)
@@ -411,6 +421,7 @@ class InformationSchemaMetadataAdapter:
             constraint_columns,
             check_constraints,
         )
+        privileges_by_table = _build_privileges_by_table(privileges)
 
         return tuple(
             RawTableMetadata(
@@ -423,6 +434,7 @@ class InformationSchemaMetadataAdapter:
                 table_tags=tags_by_table.get(_table_key(row), ()),
                 columns=columns_by_table.get(_table_key(row), ()),
                 constraints=constraints_by_table.get(_table_key(row), ()),
+                privileges=privileges_by_table.get(_table_key(row), ()),
             )
             for row in tables
         )
@@ -601,6 +613,7 @@ class UcMetadataReader:
             table_tags=raw_table.table_tags,
             columns=raw_table.columns,
             constraints=raw_table.constraints,
+            privileges=raw_table.privileges,
             relationship_hints=relationships,
             sensitivity_signals=sensitivity_signals,
             metadata_warnings=warnings,
@@ -769,6 +782,35 @@ def _build_table_tags_by_table(
     return {key: tuple(values) for key, values in grouped.items()}
 
 
+def _build_privileges_by_table(
+    rows: Sequence[Mapping[str, Any]],
+) -> dict[tuple[str, str, str], tuple[PrivilegeMetadata, ...]]:
+    grouped: dict[tuple[str, str, str], list[PrivilegeMetadata]] = defaultdict(list)
+    for row in rows:
+        grouped[_table_key(row)].append(
+            PrivilegeMetadata(
+                grantee=str(row["grantee"]),
+                privilege_type=str(row["privilege_type"]),
+                is_grantable=_optional_bool(row.get("is_grantable")),
+                grantor=_optional_str(row.get("grantor")),
+                column_name=_optional_str(row.get("column_name")),
+            )
+        )
+    return {
+        key: tuple(
+            sorted(
+                values,
+                key=lambda privilege: (
+                    privilege.grantee,
+                    privilege.privilege_type,
+                    privilege.column_name or "",
+                ),
+            )
+        )
+        for key, values in grouped.items()
+    }
+
+
 def _build_constraints_by_table(
     constraints: Sequence[Mapping[str, Any]],
     key_columns: Sequence[Mapping[str, Any]],
@@ -916,6 +958,7 @@ def _metadata_source_name(sql: str) -> str:
         "constraint_table_usage",
         "constraint_column_usage",
         "check_constraints",
+        "table_privileges",
     ):
         if f"information_schema.{source}" in lowered:
             return source

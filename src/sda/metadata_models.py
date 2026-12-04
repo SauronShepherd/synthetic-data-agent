@@ -104,6 +104,21 @@ class ConstraintMetadata:
 
 
 @dataclass(frozen=True, slots=True)
+class PrivilegeMetadata:
+    """Privilege grant metadata; it never includes source row values."""
+
+    grantee: str
+    privilege_type: str
+    is_grantable: bool | None = None
+    grantor: str | None = None
+    column_name: str | None = None
+
+    def __post_init__(self) -> None:
+        if not self.grantee.strip() or not self.privilege_type.strip():
+            raise ValueError("privilege grantee and privilege_type must not be empty")
+
+
+@dataclass(frozen=True, slots=True)
 class TableMetadata:
     """Normalized table or view metadata for the agent."""
 
@@ -117,6 +132,7 @@ class TableMetadata:
     table_tags: tuple[str, ...] = ()
     columns: tuple[ColumnMetadata, ...] = ()
     constraints: tuple[ConstraintMetadata, ...] = ()
+    privileges: tuple[PrivilegeMetadata, ...] = ()
     relationship_hints: tuple[str, ...] = ()
     sensitivity_signals: tuple[str, ...] = ()
     metadata_warnings: tuple[str, ...] = ()

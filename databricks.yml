@@ -160,3 +160,9 @@ variables:
   sda_lakebase_database_name:
     description: PostgreSQL database name for operational SDA state.
     default: sda_state
+  sda_stream_checkpoint_schema:
+    description: Unity Catalog schema that owns the governed stream checkpoint volume.
+    default: sda_integration
+  sda_stream_checkpoint_volume:
+    description: Unity Catalog volume path used by Structured Streaming checkpoints.
+    default: /Volumes/workspace/sda_integration/sda_stream_checkpoints

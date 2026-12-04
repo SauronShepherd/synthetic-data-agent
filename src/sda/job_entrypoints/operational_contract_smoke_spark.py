@@ -5,13 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 
-from sda.gateway import GatewayPolicy
+from sda.gateway import DeterministicProviderGateway, GatewayBudget, GatewayPolicy
 from sda.operations import ResourceBudget
 from sda.orchestration import (
     ActionPolicy,
     ContractDenied,
-    DeterministicGateway,
-    GatewayRoute,
     GenieSemanticContract,
     OperationGuard,
     evaluate_release,
@@ -79,20 +77,24 @@ def run_contract(args: argparse.Namespace) -> dict[str, object]:
             raise ContractDenied("action smoke did not reject an unlisted publish action")
         return {"contract": "actions", "retry_allowed": True, "publish_denied": True}
     if args.contract == "gateway":
-        gateway = DeterministicGateway(
-            GatewayPolicy(
-                ("model-a",),
-                ("genie",),
-                max_requests_per_run=2,
-                max_estimated_cost=1.0,
-            ),
-            (GatewayRoute("genie", "model-a"),),
+        gateway_policy = GatewayPolicy(
+            ("model-a",),
+            ("genie",),
+            max_requests_per_run=2,
+            max_estimated_cost=1.0,
         )
-        receipt = gateway.route(request_id=args.run_id, service="genie", estimated_cost=0.2)
+        receipt = DeterministicProviderGateway(GatewayBudget(gateway_policy)).execute(
+            request_id=args.run_id,
+            service="genie",
+            model="model-a",
+            prompt="approved semantic question",
+            estimated_cost=0.2,
+        )
         return {
             "contract": "gateway",
             "selected_model": receipt.selected_model,
-            "fallback": receipt.fallback,
+            "fallback": False,
+            "response_fingerprint": receipt.response_fingerprint,
         }
     if args.contract == "safety":
         guard = OperationGuard(

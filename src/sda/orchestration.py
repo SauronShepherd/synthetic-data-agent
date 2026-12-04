@@ -149,6 +149,8 @@ class OperationGuard:
     ) -> OperationReceipt:
         if operation not in self._allowed:
             raise ContractDenied(f"operation is not allowed: {operation}")
+        if not target.strip():
+            raise ContractDenied("operation target is required")
         if operation in {"delete", "publish", "revoke"} and not approved:
             raise ContractDenied(f"operation requires approval: {operation}")
         enforce_budget(self._budget, rows=rows, cost=cost)

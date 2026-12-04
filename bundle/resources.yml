@@ -1,4 +1,11 @@
 resources:
+  volumes:
+    sda_stream_checkpoints:
+      name: sda_stream_checkpoints
+      catalog_name: ${var.catalog_name}
+      schema_name: ${var.sda_stream_checkpoint_schema}
+      volume_type: MANAGED
+      comment: Governed checkpoints for SDA Structured Streaming queries.
   jobs:
     uc_fixture:
       name: "[${bundle.target}] SDA UC Integration Fixture"
@@ -758,6 +765,24 @@ resources:
           default: "false"
         - name: bipartite
           default: "false"
+        - name: kind
+          default: directed
+        - name: allow_self_loops
+          default: "false"
+        - name: allow_parallel_edges
+          default: "false"
+        - name: max_degree
+          default: ""
+        - name: max_in_degree
+          default: ""
+        - name: max_out_degree
+          default: ""
+        - name: community_count
+          default: "1"
+        - name: weighted
+          default: "false"
+        - name: temporal
+          default: "false"
       tasks:
         - task_key: generate_topology
           spark_python_task:
@@ -779,6 +804,24 @@ resources:
               - "{{job.parameters.acyclic}}"
               - --bipartite
               - "{{job.parameters.bipartite}}"
+              - --kind
+              - "{{job.parameters.kind}}"
+              - --allow-self-loops
+              - "{{job.parameters.allow_self_loops}}"
+              - --allow-parallel-edges
+              - "{{job.parameters.allow_parallel_edges}}"
+              - --max-degree
+              - "{{job.parameters.max_degree}}"
+              - --max-in-degree
+              - "{{job.parameters.max_in_degree}}"
+              - --max-out-degree
+              - "{{job.parameters.max_out_degree}}"
+              - --community-count
+              - "{{job.parameters.community_count}}"
+              - --weighted
+              - "{{job.parameters.weighted}}"
+              - --temporal
+              - "{{job.parameters.temporal}}"
           environment_key: topology_generator_environment
       environments:
         - environment_key: topology_generator_environment
@@ -815,6 +858,8 @@ resources:
           default: "1729"
         - name: row_count
           default: "40"
+        - name: scenario
+          default: ""
       tasks:
         - task_key: generate_noise
           spark_python_task:
@@ -840,9 +885,92 @@ resources:
               - "{{job.parameters.seed}}"
               - --row-count
               - "{{job.parameters.row_count}}"
+              - --scenario
+              - "{{job.parameters.scenario}}"
           environment_key: noise_generator_environment
       environments:
         - environment_key: noise_generator_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    stream_generator:
+      name: "[${bundle.target}] SDA Deterministic Stream Generator"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: streaming-generation
+      parameters:
+        - name: fixture
+          default: sda-stream-smoke
+        - name: run_id
+          default: sda-stream-smoke
+        - name: staging_schema
+          default: ${var.catalog_name}.sda_integration
+        - name: stream_id
+          default: sda-stream
+        - name: plan_fingerprint
+          default: sda-stream-plan
+        - name: event_count
+          default: "20"
+        - name: events_per_second
+          default: "1.0"
+        - name: start_time
+          default: "2020-01-01T00:00:00+00:00"
+        - name: schema_version
+          default: "1"
+        - name: checkpoint_id
+          default: ${var.sda_stream_checkpoint_volume}
+        - name: query_id
+          default: sda-stream-query
+        - name: watermark_delay_seconds
+          default: "0.0"
+        - name: mode
+          default: bounded
+        - name: seed
+          default: "1729"
+        - name: max_events
+          default: "100000"
+      tasks:
+        - task_key: generate_stream
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/stream_generate_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --staging-schema
+              - "{{job.parameters.staging_schema}}"
+              - --stream-id
+              - "{{job.parameters.stream_id}}"
+              - --plan-fingerprint
+              - "{{job.parameters.plan_fingerprint}}"
+              - --event-count
+              - "{{job.parameters.event_count}}"
+              - --events-per-second
+              - "{{job.parameters.events_per_second}}"
+              - --start-time
+              - "{{job.parameters.start_time}}"
+              - --schema-version
+              - "{{job.parameters.schema_version}}"
+              - --checkpoint-id
+              - "{{job.parameters.checkpoint_id}}"
+              - --query-id
+              - "{{job.parameters.query_id}}"
+              - --watermark-delay-seconds
+              - "{{job.parameters.watermark_delay_seconds}}"
+              - --mode
+              - "{{job.parameters.mode}}"
+              - --seed
+              - "{{job.parameters.seed}}"
+              - --max-events
+              - "{{job.parameters.max_events}}"
+          environment_key: stream_generator_environment
+      environments:
+        - environment_key: stream_generator_environment
           spec:
             environment_version: "2"
             dependencies:
@@ -861,15 +989,21 @@ resources:
         - name: run_id
           default: sda14-smoke
         - name: baseline_table
-          default: sda_dev.sda_integration.sda13_clean__sda13_real_20261127
+          default: ""
         - name: candidate_table
-          default: sda_dev.sda_integration.sda13_noisy__sda13_real_20261127
+          default: ""
         - name: report_table
-          default: sda_dev.sda_integration.sda14_quality_reports
+          default: ${var.catalog_name}.sda_integration.sda14_quality_reports
+        - name: truth_ledger_table
+          default: ""
         - name: expected_count
           default: "40"
+        - name: expected_baseline_count
+          default: ""
         - name: expected_defects
           default: "4"
+        - name: expected_defect_type
+          default: malformed_value
         - name: intended_use
           default: qa
       tasks:
@@ -887,15 +1021,355 @@ resources:
               - "{{job.parameters.candidate_table}}"
               - --report-table
               - "{{job.parameters.report_table}}"
+              - --truth-ledger-table
+              - "{{job.parameters.truth_ledger_table}}"
               - --expected-count
               - "{{job.parameters.expected_count}}"
+              - --expected-baseline-count
+              - "{{job.parameters.expected_baseline_count}}"
               - --expected-defects
               - "{{job.parameters.expected_defects}}"
+              - --expected-defect-type
+              - "{{job.parameters.expected_defect_type}}"
               - --intended-use
               - "{{job.parameters.intended_use}}"
           environment_key: quality_validator_environment
       environments:
         - environment_key: quality_validator_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    control_center_snapshot:
+      name: "[${bundle.target}] SDA Control Center Snapshot"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: control-center
+      parameters:
+        - name: fixture
+          default: sda16-control-center-smoke
+        - name: run_id
+          default: sda16-control-center-smoke
+        - name: output_table
+          default: ${var.catalog_name}.sda_integration.sda_control_center_snapshots
+        - name: source_tables
+          default: ${var.catalog_name}.sda_integration.sda_operational_contracts
+      tasks:
+        - task_key: project_control_center
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/control_center_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --output-table
+              - "{{job.parameters.output_table}}"
+              - --source-tables
+              - "{{job.parameters.source_tables}}"
+          environment_key: control_center_snapshot_environment
+      environments:
+        - environment_key: control_center_snapshot_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    semantic_surface:
+      name: "[${bundle.target}] SDA Semantic Surface Publisher"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: semantic-surface
+      parameters:
+        - name: fixture
+          default: sda15-semantic-smoke
+        - name: run_id
+          default: sda15-semantic-smoke
+        - name: source_table
+          default: ${var.catalog_name}.sda_integration.sda_candidate
+        - name: view_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_view
+        - name: registry_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_registry
+        - name: columns
+          default: record_id,status,event_at
+        - name: approved
+          default: "false"
+      tasks:
+        - task_key: publish_semantic_surface
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/semantic_surface_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --source-table
+              - "{{job.parameters.source_table}}"
+              - --view-table
+              - "{{job.parameters.view_table}}"
+              - --registry-table
+              - "{{job.parameters.registry_table}}"
+              - --columns
+              - "{{job.parameters.columns}}"
+              - --approved
+              - "{{job.parameters.approved}}"
+          environment_key: semantic_surface_environment
+      environments:
+        - environment_key: semantic_surface_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    semantic_query:
+      name: "[${bundle.target}] SDA Semantic Query Benchmarks"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: semantic-query
+      parameters:
+        - name: fixture
+          default: sda15-semantic-query-smoke
+        - name: run_id
+          default: sda15-semantic-query-smoke
+        - name: view_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_view
+        - name: registry_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_registry
+        - name: answer_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_answers
+        - name: question_id
+          default: row_count
+        - name: evidence_status
+          default: APPROVED
+        - name: stale
+          default: "false"
+      tasks:
+        - task_key: execute_semantic_query
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/semantic_query_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --view-table
+              - "{{job.parameters.view_table}}"
+              - --registry-table
+              - "{{job.parameters.registry_table}}"
+              - --answer-table
+              - "{{job.parameters.answer_table}}"
+              - --question-id
+              - "{{job.parameters.question_id}}"
+              - --evidence-status
+              - "{{job.parameters.evidence_status}}"
+              - --stale
+              - "{{job.parameters.stale}}"
+          environment_key: semantic_query_environment
+      environments:
+        - environment_key: semantic_query_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    privacy_validator:
+      name: "[${bundle.target}] SDA Privacy Validator"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: privacy-validation
+      parameters:
+        - name: fixture
+          default: sda14-privacy-smoke
+        - name: run_id
+          default: sda14-privacy-smoke
+        - name: candidate_table
+          default: ${var.catalog_name}.sda_integration.sda_candidate
+        - name: report_table
+          default: ${var.catalog_name}.sda_integration.sda_privacy_reports
+        - name: direct_identifier_columns
+          default: ""
+        - name: approved_columns
+          default: ""
+        - name: quasi_identifier_columns
+          default: ""
+        - name: reference_table
+          default: ""
+        - name: max_duplicate_rows
+          default: "0"
+        - name: max_reference_matches
+          default: "0"
+        - name: min_quasi_group_size
+          default: "2"
+      tasks:
+        - task_key: validate_privacy
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/privacy_validate_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --candidate-table
+              - "{{job.parameters.candidate_table}}"
+              - --report-table
+              - "{{job.parameters.report_table}}"
+              - --direct-identifier-columns
+              - "{{job.parameters.direct_identifier_columns}}"
+              - --approved-columns
+              - "{{job.parameters.approved_columns}}"
+              - --quasi-identifier-columns
+              - "{{job.parameters.quasi_identifier_columns}}"
+              - --reference-table
+              - "{{job.parameters.reference_table}}"
+              - --max-duplicate-rows
+              - "{{job.parameters.max_duplicate_rows}}"
+              - --max-reference-matches
+              - "{{job.parameters.max_reference_matches}}"
+              - --min-quasi-group-size
+              - "{{job.parameters.min_quasi_group_size}}"
+          environment_key: privacy_validator_environment
+      environments:
+        - environment_key: privacy_validator_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    publication_registry:
+      name: "[${bundle.target}] SDA Publication Registry"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: publication
+      parameters:
+        - name: fixture
+          default: sda20-publication-smoke
+        - name: action
+          default: stage
+        - name: run_id
+          default: sda20-publication-smoke
+        - name: dataset_id
+          default: sda20-candidate
+        - name: dataset_version
+          default: v1
+        - name: source_table
+          default: ${var.catalog_name}.sda_integration.sda_candidate
+        - name: registry_table
+          default: ${var.catalog_name}.sda_integration.sda_publication_registry
+        - name: validation_table
+          default: ${var.catalog_name}.sda_integration.sda14_quality_reports
+        - name: privacy_table
+          default: ${var.catalog_name}.sda_integration.sda_privacy_reports
+        - name: validation_fingerprint
+          default: ""
+        - name: privacy_policy_ref
+          default: strict-spark-v1
+        - name: actor
+          default: ""
+        - name: alias
+          default: ""
+        - name: reason
+          default: ""
+        - name: approved
+          default: "false"
+      tasks:
+        - task_key: transition_publication
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/publication_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --action
+              - "{{job.parameters.action}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --dataset-id
+              - "{{job.parameters.dataset_id}}"
+              - --dataset-version
+              - "{{job.parameters.dataset_version}}"
+              - --source-table
+              - "{{job.parameters.source_table}}"
+              - --registry-table
+              - "{{job.parameters.registry_table}}"
+              - --validation-table
+              - "{{job.parameters.validation_table}}"
+              - --privacy-table
+              - "{{job.parameters.privacy_table}}"
+              - --validation-fingerprint
+              - "{{job.parameters.validation_fingerprint}}"
+              - --privacy-policy-ref
+              - "{{job.parameters.privacy_policy_ref}}"
+              - --actor
+              - "{{job.parameters.actor}}"
+              - --alias
+              - "{{job.parameters.alias}}"
+              - --reason
+              - "{{job.parameters.reason}}"
+              - --approved
+              - "{{job.parameters.approved}}"
+          environment_key: publication_registry_environment
+      environments:
+        - environment_key: publication_registry_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    operational_actions:
+      name: "[${bundle.target}] SDA Operational Actions"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: operational-actions
+      parameters:
+        - name: fixture
+          default: sda19-action-smoke
+        - name: run_id
+          default: sda19-action-smoke
+        - name: operation
+          default: quarantine
+        - name: target_table
+          default: ${var.catalog_name}.sda_integration.sda_target
+        - name: staging_schema
+          default: ${var.catalog_name}.sda_integration
+        - name: approved
+          default: "false"
+        - name: max_rows
+          default: "100000"
+      tasks:
+        - task_key: execute_operation
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/operations_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --operation
+              - "{{job.parameters.operation}}"
+              - --target-table
+              - "{{job.parameters.target_table}}"
+              - --staging-schema
+              - "{{job.parameters.staging_schema}}"
+              - --approved
+              - "{{job.parameters.approved}}"
+              - --max-rows
+              - "{{job.parameters.max_rows}}"
+          environment_key: operational_actions_environment
+      environments:
+        - environment_key: operational_actions_environment
           spec:
             environment_version: "2"
             dependencies:

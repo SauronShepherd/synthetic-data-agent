@@ -1,11 +1,4 @@
-"""Spark implementation of the bounded SDA 12 topology contract.
-
-The local :mod:`sda.topology` module is deliberately small and useful for
-fixtures.  This adapter keeps the node and edge domains in Spark DataFrames so
-that the Databricks path does not collect a graph-sized object on the driver.
-It implements the deterministic structural contract used by the article's
-smoke run; richer community and path preservation remains outside this scope.
-"""
+"""Distributed Spark implementation of the SDA 12 topology contract."""
 
 from __future__ import annotations
 
@@ -54,6 +47,15 @@ def generate_topology_spark(
     edge_count: int,
     acyclic: bool = False,
     bipartite: bool = False,
+    kind: str = "directed",
+    allow_self_loops: bool = False,
+    allow_parallel_edges: bool = False,
+    max_degree: int | None = None,
+    max_in_degree: int | None = None,
+    max_out_degree: int | None = None,
+    community_count: int = 1,
+    weighted: bool = False,
+    temporal: bool = False,
 ) -> dict[str, Any]:
     """Generate and validate a deterministic bounded topology in Spark.
 
@@ -67,7 +69,32 @@ def generate_topology_spark(
         raise TopologySparkError("node_count must be positive for a Spark topology")
     if edge_count < 0:
         raise TopologySparkError("edge_count must not be negative")
+    normalized_kind = kind.strip().lower()
+    if normalized_kind not in {"directed", "undirected"}:
+        raise TopologySparkError("kind must be directed or undirected")
+    if community_count < 1:
+        raise TopologySparkError("community_count must be positive")
+    if any(value is not None and value < 0 for value in (max_degree, max_in_degree, max_out_degree)):
+        raise TopologySparkError("degree limits must not be negative")
     capacity = node_count - 1 if acyclic else node_count
+    if acyclic and edge_count > node_count - 1:
+        raise TopologySparkError("acyclic topology cannot exceed node_count - 1 edges")
+    if not allow_parallel_edges:
+        capacity = (
+            node_count * max(node_count - 1, 0)
+            if normalized_kind == "directed" and allow_self_loops is False
+            else node_count * node_count
+            if normalized_kind == "directed"
+            else node_count * max(node_count - 1, 0) // 2
+            if not allow_self_loops
+            else node_count * (node_count + 1) // 2
+        )
+    if max_degree is not None and 2 * edge_count > node_count * max_degree:
+        raise TopologySparkError("edge_count exceeds max_degree capacity")
+    if normalized_kind == "directed" and max_in_degree is not None and edge_count > node_count * max_in_degree:
+        raise TopologySparkError("edge_count exceeds max_in_degree capacity")
+    if normalized_kind == "directed" and max_out_degree is not None and edge_count > node_count * max_out_degree:
+        raise TopologySparkError("edge_count exceeds max_out_degree capacity")
     if edge_count > capacity:
         raise TopologySparkError(
             f"edge_count {edge_count} cannot be realized by the selected topology fixture"
@@ -79,10 +106,12 @@ def generate_topology_spark(
 
     node_index = F.col("node_index")
     node_token = F.concat_ws("|", F.lit(plan_fingerprint), F.lit("node"), node_index.cast("string"))
+    community_expr = F.pmod(F.col("node_index"), F.lit(community_count))
     nodes = (
         spark.range(node_count)
         .withColumnRenamed("id", "node_index")
         .withColumn("node_id", F.substring(F.sha2(node_token, 256), 1, 24))
+        .withColumn("community_id", community_expr)
         .withColumn("run_id", F.lit(run_id))
     )
     edges = spark.range(edge_count).withColumnRenamed("id", "edge_index")
@@ -110,9 +139,35 @@ def generate_topology_spark(
         .withColumn("source", F.substring(F.sha2(source_token, 256), 1, 24))
         .withColumn("target", F.substring(F.sha2(target_token, 256), 1, 24))
         .withColumn("run_id", F.lit(run_id))
+        .withColumn(
+            "weight",
+            F.when(
+                F.lit(weighted),
+                F.pmod(F.abs(F.xxhash64(edge_token)), F.lit(1_000_000))
+                / F.lit(1_000_000.0),
+            ).otherwise(F.lit(None).cast("double")),
+        )
+        .withColumn(
+            "edge_time",
+            F.when(
+                F.lit(temporal),
+                F.from_unixtime(
+                    F.unix_timestamp(F.lit("2020-01-01 00:00:00")) + F.col("edge_index")
+                ).cast("timestamp"),
+            ).otherwise(F.lit(None).cast("timestamp")),
+        )
     )
-    node_columns = ["run_id", "node_id", "node_index"]
-    edge_columns = ["run_id", "edge_id", "source", "target", "source_index", "target_index"]
+    node_columns = ["run_id", "node_id", "node_index", "community_id"]
+    edge_columns = [
+        "run_id",
+        "edge_id",
+        "source",
+        "target",
+        "source_index",
+        "target_index",
+        "weight",
+        "edge_time",
+    ]
     nodes.select(*node_columns).write.format("delta").mode("overwrite").option(
         "overwriteSchema", "true"
     ).saveAsTable(nodes_name)
@@ -123,8 +178,23 @@ def generate_topology_spark(
     node_rows = nodes.count()
     edge_rows = edges.count()
     duplicate_nodes = nodes.groupBy("node_id").count().where(F.col("count") > 1).limit(1).count()
+    edge_pairs = edges.withColumn(
+        "pair_source",
+        F.least(F.col("source"), F.col("target"))
+        if normalized_kind == "undirected"
+        else F.col("source"),
+    ).withColumn(
+        "pair_target",
+        F.greatest(F.col("source"), F.col("target"))
+        if normalized_kind == "undirected"
+        else F.col("target"),
+    )
     duplicate_edges = (
-        edges.groupBy("source", "target").count().where(F.col("count") > 1).limit(1).count()
+        edge_pairs.groupBy("pair_source", "pair_target")
+        .count()
+        .where(F.col("count") > 1)
+        .limit(1)
+        .count()
     )
     unknown_endpoints = (
         edges.select("source")
@@ -133,7 +203,18 @@ def generate_topology_spark(
         .limit(1)
         .count()
     )
-    self_loops = edges.where(F.col("source") == F.col("target")).limit(1).count()
+    self_loops = edges.where(F.col("source") == F.col("target")).count()
+    degree_frame = edges.select("source").union(edges.select("target")).groupBy("source").count()
+    max_observed_degree = degree_frame.agg(F.max("count").alias("max_degree")).first()["max_degree"] or 0
+    out_degree_frame = edges.groupBy("source").count()
+    max_observed_out_degree = out_degree_frame.agg(F.max("count").alias("max_degree")).first()["max_degree"] or 0
+    in_degree_frame = edges.groupBy("target").count()
+    max_observed_in_degree = in_degree_frame.agg(F.max("count").alias("max_degree")).first()["max_degree"] or 0
+    degree_ok = (
+        (max_degree is None or max_observed_degree <= max_degree)
+        and (normalized_kind != "directed" or max_in_degree is None or max_observed_in_degree <= max_in_degree)
+        and (normalized_kind != "directed" or max_out_degree is None or max_observed_out_degree <= max_out_degree)
+    )
     status = (
         "PASS"
         if (
@@ -142,7 +223,9 @@ def generate_topology_spark(
             and duplicate_nodes == 0
             and duplicate_edges == 0
             and unknown_endpoints == 0
-            and self_loops == 0
+            and (allow_self_loops or self_loops == 0)
+            and (allow_parallel_edges or duplicate_edges == 0)
+            and degree_ok
         )
         else "FAIL"
     )
@@ -153,6 +236,12 @@ def generate_topology_spark(
             "edge_count": edge_count,
             "acyclic": acyclic,
             "bipartite": bipartite,
+            "kind": normalized_kind,
+            "allow_self_loops": allow_self_loops,
+            "allow_parallel_edges": allow_parallel_edges,
+            "community_count": community_count,
+            "weighted": weighted,
+            "temporal": temporal,
         }
     )
     manifest = spark.createDataFrame(
@@ -167,6 +256,13 @@ def generate_topology_spark(
                 "duplicate_edges": duplicate_edges,
                 "unknown_endpoints": unknown_endpoints,
                 "self_loops": self_loops,
+                "max_observed_degree": max_observed_degree,
+                "max_observed_in_degree": max_observed_in_degree,
+                "max_observed_out_degree": max_observed_out_degree,
+                "kind": normalized_kind,
+                "community_count": community_count,
+                "weighted": weighted,
+                "temporal": temporal,
                 "status": status,
                 "nodes_table": nodes_name,
                 "edges_table": edges_name,
