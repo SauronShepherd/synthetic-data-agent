@@ -1,0 +1,45 @@
+# SDA 01–20 acceptance matrix
+
+This matrix is the review boundary for the current `0.9.0.dev0` milestone.
+The article repository currently marks SDA 01–12 as published; SDA 13–20 are reviewed
+drafts. “Published” refers to the source article metadata, not necessarily to a successful
+public deployment. “Verified” means covered by local contracts/tests and, where stated,
+a bounded dev smoke. It does not imply governed Databricks production readiness.
+
+| Article | Deliverable | Repository evidence | Status / caveat |
+|---|---|---|---|
+| SDA 01 | Agent scope, safety boundary, intended use | `src/sda/models.py`, `src/sda/security.py`, `docs/architecture.md` | Verified locally; production UC grants remain deployment work |
+| SDA 02 | Tool-oriented orchestration and plan handoff | `src/sda/tools/`, `src/sda/orchestrator.py`, `src/sda/planning.py` | Verified locally; legacy design fixtures are explicitly isolated |
+| SDA 03 | Declarative bundle bootstrap | `databricks.yml`, `bundle/`, `scripts/check_bundle_contract.py` | Static contract and live `sda` deployment verified; production permissions remain target-specific |
+| SDA 04 | Unity Catalog metadata reader | `src/sda/tools/uc_metadata_reader.py`, metadata tests | Local contracts and live one-run governed metadata inventory verified |
+| SDA 05 | Table profiling and privacy-safe evidence | `src/sda/tools/table_profiler.py`, `src/sda/profiling/` | Local bounded paths and live Databricks profile verified; production-scale performance remains a capacity exercise |
+| SDA 06 | PK/FK relationships, fan-out, dependency graph | `src/sda/relationships/`, `src/sda/relational.py`, `src/sda/topology.py` | Local contracts and live relationship/dependency output verified |
+| SDA 07 | Cross-column patterns and business rules | `src/sda/patterns/`, `src/sda/job_entrypoints/pattern_detect_spark.py` | Registry/evidence schemas, compatibility, budgets, lineage, detectors, live quick-mode run, and a controlled two-table fixture with fresh profile and explicit artifact handoff verified |
+| SDA 08 | Durable requests, plans, runs, steps, leases, audit history, and artifact decisions | `src/sda/state.py`, `src/sda/state_sqlite.py`, `src/sda/state_postgres.py`, `schema/lakebase/001_state_schema.sql`, `bundle/lakebase.yml`, `scripts/prepare_sda08_restore_point.py`, `src/sda/workflows/analyze_scope.py` | Local contracts plus live Lakebase schema deployment, OAuth CRUD, protected root branch, scheduled snapshots, `IDLE -> ACTIVE` reconnect, and point-in-time recovery verified in `dev`; production service-principal and governed-UC sign-off remains target-specific |
+| SDA 09 | Workload-specific Lakebase decision, storage boundary, reconnect configuration, disposable state-store probe, and bounded Delta generation/validation smoke | `src/sda/lakebase_decision.py`, `src/sda/state_postgres.py`, `src/sda/benchmark.py`, `src/sda/generation.py`, `src/sda/job_entrypoints/generate_spark.py`, `src/sda/job_entrypoints/validate_generated_spark.py`, `scripts/benchmark_state_store.py`, `docs/adr/0004-lakebase-for-operational-state.md` | Local contracts plus live dev probe and disposable three-row generator/validator verified; Delta/external-PostgreSQL comparison is qualitative, while Unity Catalog registration, production service-principal permissions, HA, and cross-region recovery remain target-specific |
+| SDA 10 | Bounded standalone synthetic-table generation and validation boundary | `src/sda/generation.py`, `src/sda/job_entrypoints/generate_spark.py`, `src/sda/job_entrypoints/validate_generated_spark.py` | Local contracts plus bounded dev Spark generation/validation verified; production-scale performance and privacy approval remain open |
+| SDA 11 | Relational generation with key domains, fan-out, bridges, cycles, and integrity gates | `src/sda/relational.py`, `src/sda/relational_spark.py`, `src/sda/job_entrypoints/relational_error_smoke_spark.py` | Local relational suite and bounded Databricks error-path smoke verified; scale, high-fan-out, and full production graph execution remain capacity work |
+| SDA 12 | Replayable topology generation with directed/undirected semantics, degree guards, communities, weights, temporal edges, and structural receipts | `src/sda/topology.py`, `src/sda/topology_spark.py`, `src/sda/job_entrypoints/topology_generate_spark.py`, `tests/test_topology_spark.py` | Local and Databricks paths verified. Rich smoke `675364169778891`; expected capacity denial `759814249175543`. The generator realises an approved fixture contract; it does not infer an arbitrary source graph. |
+| SDA 13 | Controlled noise derivative, immutable baseline, all 17 defect families, and raw-value-free truth ledger | `src/sda/noise.py`, `src/sda/noise_spark.py`, `src/sda/job_entrypoints/noise_generate_spark.py`, `tests/test_noise_spark.py` | Local suite plus Databricks run `28137467361031` verified every family. Stream duplicates produced 9 rows, missing events 7, and other families 8; manifests and ledgers were written for all cases. |
+| SDA 14 | Structural quality, privacy, and publication gates with separate dispositions | `src/sda/quality.py`, `src/sda/quality_spark.py`, `src/sda/privacy_spark.py`, `src/sda/publication_spark.py`, `src/sda/job_entrypoints/quality_validate_spark.py` | Quality run `324407431042936` PASS (`0dd89b6d…`), privacy run `167093355098933` APPROVED (`d7399be1…`), and publication sequence stage → validate → approve → publish → revoke executed in Databricks. Technical, privacy, and human approval remain distinct receipts. |
+| SDA 15 | Governed semantic surface and reviewed aggregate exploration | `src/sda/orchestration.py`, `src/sda/semantic_surface_spark.py`, `src/sda/semantic_query_spark.py`, `src/sda/job_entrypoints/semantic_query_spark.py` | Approved column-scoped view run `677903552645056`, aggregate query run `1042046945934659`, and stale-evidence denial `74704814152764` verified. The surface is consumable by Genie; the repository does not pretend a hosted conversation is the same as a governed query receipt. |
+| SDA 16 | Safe read-only control-center projection over governed Delta evidence | `src/sda/control_center.py`, `src/sda/control_center_spark.py`, `src/sda/job_entrypoints/control_center_spark.py` | Databricks run `195547798630549` wrote a snapshot with `source_rows_exposed=false`, bounded status values, and fingerprint `b639282…`. Presentation is separate from the governed backend snapshot. |
+| SDA 17 | Separate monitoring, semantic investigation, and executable actions | `src/sda/orchestration.py`, `src/sda/control_center_spark.py`, `src/sda/operations_spark.py`, `src/sda/job_entrypoints/operations_spark.py` | Local policy tests and Databricks contract smoke passed. Retry/quarantine/revoke runs `334075124614454`, `1095793977876092`, and `21469317534895` wrote run-scoped outputs/receipts; unapproved revoke `378473969627622` failed as expected. |
+| SDA 18 | Deterministic AI/tool gateway policy, budgets, routes, provider seam, and raw-prompt-free receipts | `src/sda/gateway.py`, `src/sda/orchestration.py`, `src/sda/job_entrypoints/operational_contract_smoke_spark.py` | Local gateway tests and Databricks contract smoke verified model/tool/budget denial plus deterministic provider response fingerprinting. A hosted Unity AI Gateway endpoint remains an infrastructure consumer of this tested seam, not an unverified claim in the repository. |
+| SDA 19 | Scoped operations, budgets, safety denials, Delta executors, and compact audit receipts | `src/sda/security.py`, `src/sda/operations_spark.py`, `src/sda/job_entrypoints/operations_spark.py` | Local safety tests and positive/negative Databricks action runs verified execution, budgets, approval gates, publication-property revocation, and receipts. Identity and UC grants are supplied by the target workspace and are exercised through the configured profile. |
+| SDA 20 | Fail-closed release gates, publication lifecycle, recovery receipts, positive/negative evidence | `src/sda/orchestration.py`, `src/sda/publication_spark.py`, `scripts/check_release.py`, `src/sda/job_entrypoints/operational_contract_smoke_spark.py` | Local release checks plus Databricks positive/negative release runs and publication lifecycle runs verified. Dev acceptance is complete; production promotion still requires the target owner's approved identity, grants, workload budgets, and release record. |
+
+## Release gates
+
+- Local release: full pytest suite, mypy, Ruff, static bundle contract, and
+  package hygiene must pass.
+- Spark release: marked Spark tests must pass on the supported Python/Spark
+  combination.
+- Governed release: Databricks bundle validation, UC/Delta integration tests,
+  service-principal permissions, and production runbook checks are required.
+
+The current repository satisfies the local release gates and the dev workspace
+integration gates recorded in `docs/sda09-build-and-test-plan.md`. It is not a
+production readiness sign-off: service-principal permissions, governed UC
+grants, and staging/prod promotion evidence still require the target platform
+owner.

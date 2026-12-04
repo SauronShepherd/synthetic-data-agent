@@ -1,11 +1,32 @@
-.venv/
+# Python
 __pycache__/
 *.py[cod]
-.pytest_cache/
-.mypy_cache/
-.ruff_cache/
 *.egg-info/
 build/
 dist/
-.idea/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.testdeps/
+.testdeps2/
+.coverage
+test-results.xml
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+
+# Databricks bundle local state
+.databricks/
+.release-check/
+
+# OS/editor
+.DS_Store
 .vscode/
+.idea/

@@ -1,0 +1,53 @@
+targets:
+  prod:
+    mode: production
+    run_as:
+      service_principal_name: ${var.runtime_service_principal_name}
+    workspace:
+      root_path: /Workspace/Production/.bundle/${bundle.name}/${bundle.target}
+    permissions:
+      - group_name: ${var.platform_admin_group_name}
+        level: CAN_MANAGE
+      - group_name: ${var.operator_group_name}
+        level: CAN_RUN
+      - group_name: ${var.observer_group_name}
+        level: CAN_VIEW
+    variables:
+      runtime_service_principal_name: 5d652ec6-3ac4-45c1-903f-f684d737da28
+      platform_admin_group_name: sda-platform-admins
+      operator_group_name: sda-operators
+      observer_group_name: sda-observers
+      sda_profile_catalog: workspace
+      sda_profile_schema: sda_prod
+      sda_metadata_inventory_table: workspace.sda_prod.metadata_inventory
+      sda_manifest_table: workspace.sda_prod.run_manifests
+      sda_artifact_registry_table: workspace.sda_prod.artifact_registry
+      sda_pattern_registry_table: workspace.sda_prod.pattern_registry
+      sda_pattern_evidence_table: workspace.sda_prod.pattern_evidence
+      sda_pattern_mode: full
+      sda_pattern_min_support_rows: "100"
+      sda_pattern_min_support_rate: "0.001"
+      sda_pattern_sample_fraction: "0.1"
+      sda_pattern_sample_seed: "1729"
+      sda_pattern_max_rows_scanned: "100000"
+      sda_scope_catalog: workspace
+      sda_scope_schema: sda_prod
+      sda_relationship_parent_table: workspace.sda_prod.controlled_users
+      sda_relationship_child_table: workspace.sda_prod.controlled_bookings
+      sda_relationship_output_table: workspace.sda_prod.relationship_analysis_scope
+      sda_graph_output_table: workspace.sda_prod.dependency_graph_scope
+      catalog_name: workspace
+      sda_stream_checkpoint_schema: sda_prod
+      sda_stream_checkpoint_volume: /Volumes/workspace/sda_prod/sda_stream_checkpoints
+      sda_allow_best_effort_snapshot: "false"
+      sda_allow_profile_schema_create: "false"
+      sda_profile_source_table: workspace.sda_prod.controlled_profile
+      sda_catalog_allowlist: workspace
+      sda_schema_allowlist: ""
+      sda_table_patterns: ""
+      sda_max_metadata_objects: "100"
+      sda_lakebase_project_id: sda-state-prod
+      sda_lakebase_display_name: SDA durable state (prod)
+      sda_lakebase_branch_id: prod
+      sda_lakebase_identity_type: SERVICE_PRINCIPAL
+      sda_lakebase_role_principal: 5d652ec6-3ac4-45c1-903f-f684d737da28
