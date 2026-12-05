@@ -1,3 +1,5 @@
+from typing import Any
+
 import pytest
 
 from sda.patterns import PatternConfig, PatternDetector, PatternInputRefs, PatternLifecycle
@@ -6,6 +8,7 @@ from sda.patterns.conflicts import detect_rule_conflicts, resolve_rule_conflicts
 from sda.patterns.fanout import fanout_by_segment
 from sda.patterns.models import (
     Pattern,
+    PatternDecision,
     PatternDetectionResult,
     PatternExecutionReceipt,
     PatternFamily,
@@ -22,7 +25,7 @@ from sda.patterns.precedence import RulePrecedencePolicy
 from sda.patterns.roles import assign_roles
 from sda.patterns.rules import BusinessRule, RuleStrength, evaluate_rule
 from sda.patterns.safety import SafeValueKind, safe_pattern_value
-from sda.patterns.scoring import PatternScoringPolicy
+from sda.patterns.scoring import EvidenceQuality, PatternScoringPolicy
 from sda.patterns.stability import stability
 from sda.patterns.temporal import ordered_events, temporal_order
 from sda.patterns.transitions import state_transitions
@@ -80,6 +83,193 @@ def test_standalone_detection_emits_conditional_categorical_patterns() -> None:
         and pattern.condition == {"segment": "A"}
         for pattern in result
     )
+
+
+def test_generation_action_records_bounded_fallback_to_global_without_activation() -> None:
+    pattern = PatternDetector(PatternConfig(min_support_rows=2))._pattern(
+        "analysis",
+        "main.s.t",
+        PatternFamily.CONDITIONAL_DISTRIBUTION,
+        ("segment", "tier"),
+        {"segment": "premium", "tier": "gold"},
+        {"outcome": "status", "value": "approved"},
+        2,
+        {"global_count": 4},
+    )
+
+    assert pattern.generation_action["fallback_levels"] == (("segment",),)
+    assert pattern.generation_action["fallback_terminal"] == "global_distribution"
+    assert pattern.lifecycle is PatternLifecycle.OBSERVED_PATTERN
+    assert pattern.origin is PatternOrigin.OBSERVED
+
+
+def test_tiny_segment_with_perfect_support_is_not_emitted() -> None:
+    rows = [{"segment": "common", "status": "open"} for _ in range(20)]
+    rows.extend({"segment": "tiny", "status": "closed"} for _ in range(4))
+
+    patterns = PatternDetector(PatternConfig(min_support_rows=5)).detect(
+        rows,
+        table="main.s.orders",
+        columns={"segment": "string", "status": "string"},
+    )
+
+    assert not any(pattern.condition.get("segment") == "tiny" for pattern in patterns)
+
+
+def test_multiple_testing_noise_is_descriptive_and_never_auto_promoted() -> None:
+    rows = [
+        {
+            "x1": index % 7,
+            "x2": (index * 3) % 11,
+            "x3": (index * 5 + 1) % 13,
+            "x4": (index * 7 + 2) % 17,
+        }
+        for index in range(120)
+    ]
+    patterns = PatternDetector(PatternConfig(min_support_rows=20, max_candidates=100)).detect(
+        rows,
+        table="main.s.noise",
+        columns={name: "int" for name in rows[0]},
+    )
+
+    assert patterns
+    assert all(pattern.origin is PatternOrigin.OBSERVED for pattern in patterns)
+    assert all(pattern.lifecycle is not PatternLifecycle.APPROVED_RULE for pattern in patterns)
+    assert all(pattern.rule_strength != "hard_constraint" for pattern in patterns)
+    assert all(
+        pattern.evidence_quality["statistical_screening"]
+        == {
+            "policy": "descriptive_no_p_values_v1",
+            "p_values_used": False,
+            "multiple_testing_correction": "not_applicable",
+        }
+        for pattern in patterns
+    )
+
+
+def test_p_value_evidence_fails_closed_without_multiple_testing_policy() -> None:
+    detector = PatternDetector(PatternConfig(min_support_rows=1))
+    with pytest.raises(ValueError, match="multiple-testing policy"):
+        detector._pattern(
+            "analysis",
+            "main.s.t",
+            PatternFamily.CORRELATION,
+            ("x", "y"),
+            {},
+            {"outcome": "y"},
+            10,
+            {"value": 0.8, "p_value": 0.001},
+        )
+
+
+def test_pattern_identity_distinguishes_outcomes_and_is_repeatable() -> None:
+    detector = PatternDetector(PatternConfig(min_support_rows=1))
+    approved = detector._pattern(
+        "analysis",
+        "main.sales.orders",
+        PatternFamily.CONDITIONAL_DISTRIBUTION,
+        ("tier", "status"),
+        {"tier": "premium"},
+        {"outcome": "status", "value": "approved"},
+        5,
+        {"global_count": 10},
+    )
+    rejected = detector._pattern(
+        "analysis",
+        "main.sales.orders",
+        PatternFamily.CONDITIONAL_DISTRIBUTION,
+        ("tier", "status"),
+        {"tier": "premium"},
+        {"outcome": "status", "value": "rejected"},
+        5,
+        {"global_count": 10},
+    )
+    repeated = detector._pattern(
+        "analysis",
+        "main.sales.orders",
+        PatternFamily.CONDITIONAL_DISTRIBUTION,
+        ("tier", "status"),
+        {"tier": "premium"},
+        {"outcome": "status", "value": "approved"},
+        5,
+        {"global_count": 10},
+    )
+    assert approved.pattern_id != rejected.pattern_id
+    assert approved.pattern_id == repeated.pattern_id
+
+
+def test_pattern_identity_distinguishes_association_methods() -> None:
+    detector = PatternDetector(PatternConfig(min_support_rows=1))
+    shared: tuple[
+        str,
+        str,
+        PatternFamily,
+        tuple[str, ...],
+        dict[str, Any],
+        dict[str, Any],
+        int,
+    ] = (
+        "analysis",
+        "main.sales.orders",
+        PatternFamily.CORRELATION,
+        ("x", "y"),
+        {},
+        {"outcome": "y"},
+        100,
+    )
+    pearson = detector._pattern(*shared, {"value": 0.8, "method": "pearson"})
+    spearman = detector._pattern(
+        *shared,
+        {"value": 0.7, "method": "spearman", "association_name": "spearman"},
+    )
+    repeated = detector._pattern(*shared, {"value": 0.9, "method": "pearson"})
+    assert pearson.pattern_id != spearman.pattern_id
+    assert pearson.pattern_id == repeated.pattern_id
+
+
+def test_correlation_method_does_not_masquerade_as_validation_mode() -> None:
+    detector = PatternDetector(PatternConfig(min_support_rows=1))
+    pattern = detector._pattern(
+        "analysis",
+        "main.s.t",
+        PatternFamily.CORRELATION,
+        ("x", "y"),
+        {},
+        {"outcome": "y"},
+        100,
+        {
+            "value": 0.8,
+            "method": "pearson",
+            "validation_mode": "exact",
+            "stability": {"month": {"stable": True}},
+        },
+    )
+    assert pattern.evidence_quality["validation_mode"] == "exact"
+    assert pattern.decision == "accepted_for_planning"
+
+
+def test_unstable_observed_pattern_requires_review_and_keeps_safe_direction_warning() -> None:
+    pattern = PatternDetector(PatternConfig(min_support_rows=1))._pattern(
+        "analysis",
+        "main.s.t",
+        PatternFamily.TEMPORAL_ORDER,
+        ("created_at", "closed_at"),
+        {},
+        {"later": "closed_at"},
+        100,
+        {
+            "eligible_rows": 100,
+            "violation_rate": 0.3,
+            "direction_inferred": True,
+            "direction_inference": "lower_observed_violation_rate",
+            "warnings": ["temporal_direction_inferred_from_observed_data"],
+            "stability": {"month": {"stable": False}},
+        },
+    )
+    assert pattern.decision == "review_required"
+    assert pattern.review_status == "required"
+    assert "temporal_direction_inferred_from_observed_data" in pattern.warnings
+    assert "pattern_requires_review" in pattern.warnings
 
 
 def test_standalone_detection_emits_conditional_missingness_patterns() -> None:
@@ -180,6 +370,40 @@ def test_coordinator_fails_closed_when_input_rows_are_unavailable() -> None:
             environment="dev",
             selected_tables=("main.s.t",),
         )
+
+
+def test_coordinator_honors_candidate_and_scan_budgets() -> None:
+    refs = PatternInputRefs("meta", ("profile",), "rel", "graph")
+    rows = [{"x": i, "y": i * 2, "z": i * 3} for i in range(4)]
+    detector = PatternDetector(PatternConfig(min_support_rows=2, max_candidates=1))
+    result = detector.detect(rows, input_refs=refs, selected_tables=("main.s.t",))
+    assert result.receipt.candidate_count_total == 1
+    assert len([p for p in result.patterns if p.family is PatternFamily.CORRELATION]) == 1
+    with pytest.raises(ValueError, match="max_rows_scanned"):
+        PatternDetector(PatternConfig(max_rows_scanned=2)).detect(
+            rows, input_refs=refs, selected_tables=("main.s.t",)
+        )
+
+
+def test_coordinator_respects_rule_scope_dates_and_conflict_review() -> None:
+    refs = PatternInputRefs("meta", ("profile",), "rel", "graph")
+    rows = [{"status": "A"} for _ in range(3)]
+    rules = (
+        BusinessRule("a", "main.s.t", ({"column": "status", "value": "A", "role": "requirement"},)),
+        BusinessRule("b", "main.s.t", ({"column": "status", "value": "B", "role": "requirement"},)),
+        BusinessRule(
+            "future", "main.s.t", ({"column": "status", "value": "C"},), effective_from="2999-01-01"
+        ),
+        BusinessRule("other", "main.other", ({"column": "status", "value": "D"},)),
+    )
+    result = PatternDetector(PatternConfig(min_support_rows=2)).detect(
+        rows, input_refs=refs, selected_tables=("main.s.t",), rules=rules
+    )
+    rule_patterns = [p for p in result.patterns if p.family is PatternFamily.BUSINESS_RULE]
+    assert {p.condition["rule_id"] for p in rule_patterns} == {"a", "b"}
+    assert all(p.lifecycle is PatternLifecycle.REVIEW_REQUIRED for p in rule_patterns)
+    assert result.receipt.rules_evaluated == 2
+    assert result.receipt.conflicts_found == 1
 
 
 def test_pattern_input_refs_reject_whitespace_artifact_ids() -> None:
@@ -386,6 +610,19 @@ def test_empty_sensitivity_signals_do_not_exclude_columns() -> None:
     )
     assert "segment" not in roles["excluded"]
     assert "amount" not in roles["excluded"]
+
+
+def test_roles_fall_back_to_declared_type_and_keep_id_as_entity() -> None:
+    roles = assign_roles(
+        [
+            {"name": "id", "profile_kind": "", "data_type": "bigint"},
+            {"name": "amount", "profile_kind": "", "data_type": "double"},
+            {"name": "segment", "profile_kind": "", "data_type": "string"},
+        ]
+    )
+    assert roles["entity"] == ("id",)
+    assert roles["driver"] == ("amount", "segment")
+    assert roles["outcome"] == ("amount", "segment")
 
 
 def test_candidates_are_bounded_and_deterministic() -> None:
@@ -829,6 +1066,51 @@ def test_stability_reports_sign_flips_and_drift() -> None:
     assert result["stable"] is False
 
 
+def test_stability_uses_global_baseline_and_refuses_thin_or_truncated_slices() -> None:
+    drift = stability(
+        [0.8, 0.5, 0.2],
+        support_counts=[20, 20, 20],
+        min_support_rows=10,
+        min_slices=3,
+        global_value=0.5,
+        dimension="month",
+    )
+    assert drift["stable"] is False
+    assert drift["max_abs_delta_from_global"] == pytest.approx(0.3)
+    thin = stability(
+        [0.5, 0.51],
+        support_counts=[20, 2],
+        min_support_rows=10,
+        min_slices=2,
+        global_value=0.5,
+        dimension="region",
+    )
+    assert thin["eligible_slice_count"] == 1
+    assert thin["stable"] is None
+    truncated = stability(
+        [0.5, 0.5, 0.5],
+        min_slices=3,
+        global_value=0.5,
+        dimension="source_system",
+        truncated=True,
+    )
+    assert truncated["stable"] is None
+
+
+def test_unstable_evidence_requires_review_instead_of_planning_acceptance() -> None:
+    decision = PatternScoringPolicy(min_support_rows=1).decide(
+        support_rows=100,
+        metric=None,
+        quality=EvidenceQuality(
+            support_quality="sufficient",
+            validation_mode="exact",
+            stability_quality="unstable",
+            source_quality="compatible",
+        ),
+    )
+    assert decision == PatternDecision.REVIEW_REQUIRED
+
+
 def test_rule_conflict_detection_handles_unhashable_predicates() -> None:
     left = BusinessRule("left", "main.s.t", ({"column": "status", "operator": "eq", "value": "A"},))
     right = BusinessRule(
@@ -853,6 +1135,25 @@ def test_equal_precedence_conflicts_use_stable_rule_id_tiebreak() -> None:
     assert conflicts[0].to_dict()["winning_rule_id"] == "a-rule"
 
 
+def test_unapproved_claimed_domain_origin_does_not_outrank_declared_rule() -> None:
+    claimed_domain = BusinessRule(
+        "domain-claim",
+        "main.s.t",
+        ({"column": "status", "operator": "eq", "value": "A"},),
+        origin=PatternOrigin.DOMAIN_APPROVED,
+        approved=False,
+    )
+    declared = BusinessRule(
+        "declared",
+        "main.s.t",
+        ({"column": "status", "operator": "eq", "value": "B"},),
+        origin=PatternOrigin.DECLARED,
+    )
+    conflict = resolve_rule_conflicts([claimed_domain, declared], RulePrecedencePolicy())[0]
+    assert conflict.winning_rule_id == "declared"
+    assert conflict.requires_review
+
+
 def test_conflict_detection_deduplicates_repeated_predicate_pairs() -> None:
     left = BusinessRule(
         rule_id="left",
@@ -868,6 +1169,36 @@ def test_conflict_detection_deduplicates_repeated_predicate_pairs() -> None:
     )
     conflicts = detect_rule_conflicts([left, right])
     assert len(conflicts) == 1
+
+
+def test_conflict_detection_respects_condition_and_effective_scope() -> None:
+    def rule(rule_id: str, status: str, required: bool, **dates: str) -> BusinessRule:
+        return BusinessRule(
+            rule_id=rule_id,
+            table="main.s.t",
+            predicates=(
+                {"column": "status", "operator": "eq", "value": status, "role": "condition"},
+                {
+                    "column": "cancel_at",
+                    "operator": "is_not_null" if required else "is_null",
+                    "role": "requirement",
+                },
+            ),
+            **dates,
+        )
+
+    left = rule("left", "cancelled", True)
+    assert detect_rule_conflicts([left, rule("other-status", "new", False)]) == ()
+    assert detect_rule_conflicts([left, rule("same-status", "cancelled", False)])
+    assert (
+        detect_rule_conflicts(
+            [
+                rule("old", "cancelled", True, effective_to="2024-12-31"),
+                rule("new", "cancelled", False, effective_from="2025-01-01"),
+            ]
+        )
+        == ()
+    )
 
 
 def test_profile_index_and_relationship_identity_are_reusable() -> None:
