@@ -39,8 +39,14 @@ def detect_rule_conflicts(rules: list[Any]) -> tuple[RuleConflict, ...]:
         for right in ordered_rules[i + 1 :]:
             if getattr(left, "table", None) != getattr(right, "table", None):
                 continue
+            if not _scopes_overlap(left, right):
+                continue
             for lpred in getattr(left, "predicates", ()):
+                if lpred.get("role", "requirement") == "condition":
+                    continue
                 for rpred in getattr(right, "predicates", ()):
+                    if rpred.get("role", "requirement") == "condition":
+                        continue
                     if lpred.get("column") != rpred.get("column"):
                         continue
                     conflict_type = _conflict_type(lpred, rpred)
@@ -69,6 +75,32 @@ def detect_rule_conflicts(rules: list[Any]) -> tuple[RuleConflict, ...]:
     )
 
 
+def _scopes_overlap(left: Any, right: Any) -> bool:
+    left_from, left_to = getattr(left, "effective_from", None), getattr(left, "effective_to", None)
+    right_from, right_to = (
+        getattr(right, "effective_from", None),
+        getattr(right, "effective_to", None),
+    )
+    if left_to and right_from and left_to < right_from:
+        return False
+    if right_to and left_from and right_to < left_from:
+        return False
+    left_conditions = {
+        pred["column"]: pred
+        for pred in getattr(left, "predicates", ())
+        if pred.get("role") == "condition"
+    }
+    right_conditions = {
+        pred["column"]: pred
+        for pred in getattr(right, "predicates", ())
+        if pred.get("role") == "condition"
+    }
+    return not any(
+        _conflict_type(left_conditions[column], right_conditions[column])
+        for column in left_conditions.keys() & right_conditions.keys()
+    )
+
+
 def resolve_rule_conflicts(rules: list[Any], policy: Any) -> tuple[RuleConflict, ...]:
     """Attach deterministic precedence decisions without discarding conflicts."""
     conflicts = detect_rule_conflicts(rules)
@@ -77,8 +109,8 @@ def resolve_rule_conflicts(rules: list[Any], policy: Any) -> tuple[RuleConflict,
     for conflict in conflicts:
         left = by_id[conflict.left_rule_id]
         right = by_id[conflict.right_rule_id]
-        left_rank = policy.rank(left.origin)
-        right_rank = policy.rank(right.origin)
+        left_rank = policy.rank(left.origin, approved=left.approved)
+        right_rank = policy.rank(right.origin, approved=right.approved)
         if left_rank == right_rank:
             winner = min(left.rule_id, right.rule_id)
             resolved.append(
@@ -102,7 +134,7 @@ def resolve_rule_conflicts(rules: list[Any], policy: Any) -> tuple[RuleConflict,
                 conflict.overlap_scope,
                 winning_rule_id=winner.rule_id,
                 precedence_reason=f"origin_rank:{max(left_rank, right_rank)}",
-                requires_review=False,
+                requires_review=not (left.approved and right.approved),
             )
         )
     return tuple(resolved)

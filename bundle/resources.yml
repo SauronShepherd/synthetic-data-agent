@@ -13,7 +13,7 @@ resources:
         - name: schema
           default: sda_integration
         - name: suffix
-          default: ci
+          default: smoke
         - name: mode
           default: create
       tasks:
@@ -365,6 +365,8 @@ resources:
               - "{{job.parameters.metadata_inventory_id}}"
               - --metadata-inventory-table
               - "{{job.parameters.metadata_inventory_table}}"
+              - --artifact-registry-table
+              - "{{job.parameters.artifact_registry_table}}"
               - --manifest-table
               - "{{job.parameters.manifest_table}}"
               - --relationship-output-table
@@ -401,12 +403,14 @@ resources:
           default: ""
         - name: metadata_inventory_table
           default: ""
+        - name: artifact_registry_table
+          default: ${var.sda_artifact_registry_table}
         - name: manifest_table
           default: ${var.sda_manifest_table}
         - name: relationship_output_table
-          default: ${var.sda_relationship_output_table}
+          default: ${var.sda_scope_relationship_output_table}
         - name: graph_output_table
-          default: ${var.sda_graph_output_table}
+          default: ${var.sda_scope_graph_output_table}
       environments:
         - environment_key: analyze_scope_environment
           spec:
@@ -435,9 +439,9 @@ resources:
         - name: relationship_artifact_id
           default: ""
         - name: relationship_registry_table
-          default: ${var.sda_relationship_output_table}_registry
+          default: ${var.sda_scope_relationship_output_table}_registry
         - name: dependency_graph_registry_table
-          default: ${var.sda_graph_output_table}_registry
+          default: ${var.sda_scope_graph_output_table}_registry
         - name: dependency_graph_artifact_id
           default: ""
         - name: source_table
@@ -462,6 +466,38 @@ resources:
           default: ${var.sda_pattern_max_rows_scanned}
         - name: include_spearman
           default: "false"
+        - name: business_rules_json
+          default: "[]"
+        - name: rules_as_of_date
+          default: ""
+        - name: fanout_parent_table
+          default: ""
+        - name: fanout_child_table
+          default: ""
+        - name: fanout_parent_key
+          default: ""
+        - name: fanout_child_key
+          default: ""
+        - name: fanout_segment
+          default: ""
+        - name: event_time_column
+          default: ""
+        - name: ingestion_time_column
+          default: ""
+        - name: transition_tie_breakers
+          default: ""
+        - name: stability_slice_columns
+          default: ""
+        - name: stability_time_grain
+          default: month
+        - name: stability_min_support_rows
+          default: "20"
+        - name: stability_min_slices
+          default: "3"
+        - name: stability_max_slices
+          default: "100"
+        - name: stability_max_spread
+          default: "0.1"
         - name: allow_best_effort_snapshot
           default: ${var.sda_allow_best_effort_snapshot}
       tasks:
@@ -509,6 +545,38 @@ resources:
               - "{{job.parameters.max_rows_scanned}}"
               - --include-spearman
               - "{{job.parameters.include_spearman}}"
+              - --business-rules-json
+              - "{{job.parameters.business_rules_json}}"
+              - --rules-as-of-date
+              - "{{job.parameters.rules_as_of_date}}"
+              - --fanout-parent-table
+              - "{{job.parameters.fanout_parent_table}}"
+              - --fanout-child-table
+              - "{{job.parameters.fanout_child_table}}"
+              - --fanout-parent-key
+              - "{{job.parameters.fanout_parent_key}}"
+              - --fanout-child-key
+              - "{{job.parameters.fanout_child_key}}"
+              - --fanout-segment
+              - "{{job.parameters.fanout_segment}}"
+              - --event-time-column
+              - "{{job.parameters.event_time_column}}"
+              - --ingestion-time-column
+              - "{{job.parameters.ingestion_time_column}}"
+              - --transition-tie-breakers
+              - "{{job.parameters.transition_tie_breakers}}"
+              - --stability-slice-columns
+              - "{{job.parameters.stability_slice_columns}}"
+              - --stability-time-grain
+              - "{{job.parameters.stability_time_grain}}"
+              - --stability-min-support-rows
+              - "{{job.parameters.stability_min_support_rows}}"
+              - --stability-min-slices
+              - "{{job.parameters.stability_min_slices}}"
+              - --stability-max-slices
+              - "{{job.parameters.stability_max_slices}}"
+              - --stability-max-spread
+              - "{{job.parameters.stability_max_spread}}"
               - --allow-best-effort-snapshot
               - "{{job.parameters.allow_best_effort_snapshot}}"
           environment_key: pattern_detector_environment
