@@ -40,25 +40,29 @@ def _expect_error(label: str, operation: Callable[[], Any]) -> dict[str, str]:
     return {"case": label, "status": "FAIL", "error_type": "no error raised"}
 
 
-def _simple_plan(*, incompatible: bool = False):
+def _simple_plan(*, incompatible: bool = False) -> Any:
     child_type = "int" if incompatible else "string"
     columns = (
         ColumnGenerationSpec("parents", "parent_id", "string", nullable=False, model="identifier"),
         ColumnGenerationSpec("children", "child_id", "string", nullable=False, model="identifier"),
         ColumnGenerationSpec("children", "parent_id", child_type, nullable=False, model="string"),
     )
-    plan = GenerationPlan(
-        plan_id="sda11-error-smoke",
-        plan_version=1,
-        request_id="sda11-error-smoke",
-        source_snapshot_ids=("sda11-error-fixture",),
-        input_artifact_ids=("sda11-error-graph",),
-        target_catalog="workspace",
-        target_schema="sda_integration",
-        tables=("parents", "children"),
-        columns=columns,
-        budgets={"max_rows": 20},
-    ).transition(PlanStatus.AWAITING_APPROVAL).transition(PlanStatus.APPROVED)
+    plan = (
+        GenerationPlan(
+            plan_id="sda11-error-smoke",
+            plan_version=1,
+            request_id="sda11-error-smoke",
+            source_snapshot_ids=("sda11-error-fixture",),
+            input_artifact_ids=("sda11-error-graph",),
+            target_catalog="workspace",
+            target_schema="sda_integration",
+            tables=("parents", "children"),
+            columns=columns,
+            budgets={"max_rows": 20},
+        )
+        .transition(PlanStatus.AWAITING_APPROVAL)
+        .transition(PlanStatus.APPROVED)
+    )
     foreign_key = ForeignKeySpec("children", "parent_id", "parents", "parent_id")
     artifact = {
         "status": "complete",
@@ -184,17 +188,28 @@ def main() -> None:
         spark.sql(
             f"CREATE SCHEMA IF NOT EXISTS `{args.staging_schema.split('.')[0]}`.`{args.staging_schema.split('.')[1]}`"
         )
-        duplicate_parent = _staged_table_name(args.staging_schema, "sda11_error_duplicate_parents", args.run_id)
-        duplicate_child = _staged_table_name(args.staging_schema, "sda11_error_duplicate_children", args.run_id)
-        orphan_parent = _staged_table_name(args.staging_schema, "sda11_error_orphan_parents", args.run_id)
-        orphan_child = _staged_table_name(args.staging_schema, "sda11_error_orphan_children", args.run_id)
+        duplicate_parent = _staged_table_name(
+            args.staging_schema, "sda11_error_duplicate_parents", args.run_id
+        )
+        duplicate_child = _staged_table_name(
+            args.staging_schema, "sda11_error_duplicate_children", args.run_id
+        )
+        orphan_parent = _staged_table_name(
+            args.staging_schema, "sda11_error_orphan_parents", args.run_id
+        )
+        orphan_child = _staged_table_name(
+            args.staging_schema, "sda11_error_orphan_children", args.run_id
+        )
         created = [duplicate_parent, duplicate_child, orphan_parent, orphan_child]
         _write_delta(spark, duplicate_parent, [("p1",), ("p1",)], ["parent_id"])
         _write_delta(spark, duplicate_child, [("c1", "p1")], ["child_id", "parent_id"])
         duplicate_report = validate_relational_spark(
             spark,
             simple,
-            table_names={"parents": duplicate_parent.full_name, "children": duplicate_child.full_name},
+            table_names={
+                "parents": duplicate_parent.full_name,
+                "children": duplicate_child.full_name,
+            },
             expected_counts={"parents": 2, "children": 1},
         )
         results.append(
