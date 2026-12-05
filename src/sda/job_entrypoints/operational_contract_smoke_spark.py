@@ -5,13 +5,11 @@ from __future__ import annotations
 import argparse
 import json
 
-from sda.gateway import GatewayPolicy
+from sda.gateway import DeterministicProviderGateway, GatewayBudget, GatewayPolicy
 from sda.operations import ResourceBudget
 from sda.orchestration import (
     ActionPolicy,
     ContractDenied,
-    DeterministicGateway,
-    GatewayRoute,
     GenieSemanticContract,
     OperationGuard,
     evaluate_release,
@@ -79,27 +77,31 @@ def run_contract(args: argparse.Namespace) -> dict[str, object]:
             raise ContractDenied("action smoke did not reject an unlisted publish action")
         return {"contract": "actions", "retry_allowed": True, "publish_denied": True}
     if args.contract == "gateway":
-        gateway = DeterministicGateway(
-            GatewayPolicy(
-                ("model-a",),
-                ("genie",),
-                max_requests_per_run=2,
-                max_estimated_cost=1.0,
-            ),
-            (GatewayRoute("genie", "model-a"),),
+        gateway_policy = GatewayPolicy(
+            ("model-a",),
+            ("genie",),
+            max_requests_per_run=2,
+            max_estimated_cost=1.0,
         )
-        receipt = gateway.route(request_id=args.run_id, service="genie", estimated_cost=0.2)
+        receipt = DeterministicProviderGateway(GatewayBudget(gateway_policy)).execute(
+            request_id=args.run_id,
+            service="genie",
+            model="model-a",
+            prompt="approved semantic question",
+            estimated_cost=0.2,
+        )
         return {
             "contract": "gateway",
             "selected_model": receipt.selected_model,
-            "fallback": receipt.fallback,
+            "fallback": False,
+            "response_fingerprint": receipt.response_fingerprint,
         }
     if args.contract == "safety":
         guard = OperationGuard(
             allowed_operations=("retry", "quarantine", "revoke"),
             budget=ResourceBudget(max_rows=100),
         )
-        receipt = guard.authorize(
+        safety_receipt = guard.authorize(
             run_id=args.run_id,
             operation="retry",
             target=args.run_id,
@@ -112,11 +114,11 @@ def run_contract(args: argparse.Namespace) -> dict[str, object]:
             denied = True
         return {
             "contract": "safety",
-            "authorized": receipt.status,
+            "authorized": safety_receipt.status,
             "unapproved_revoke_denied": denied,
         }
     approved = args.human_approved.lower() == "true"
-    receipt = evaluate_release(
+    release_receipt = evaluate_release(
         args.run_id,
         gates={
             "release_hygiene": True,
@@ -135,9 +137,9 @@ def run_contract(args: argparse.Namespace) -> dict[str, object]:
     )
     return {
         "contract": "release",
-        "status": receipt.status,
-        "failed_gates": receipt.failed_gates,
-        "candidate_id": receipt.candidate_id,
+        "status": release_receipt.status,
+        "failed_gates": release_receipt.failed_gates,
+        "candidate_id": release_receipt.candidate_id,
     }
 
 
@@ -147,9 +149,7 @@ def main() -> None:
     args = parse_args()
     output = QualifiedName.parse(args.output_table)
     spark = SparkSession.builder.getOrCreate()
-    spark.sql(
-        f"CREATE SCHEMA IF NOT EXISTS `{output.catalog}`.`{output.schema}`"
-    )
+    spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{output.catalog}`.`{output.schema}`")
     payload = run_contract(args)
     row = {
         "run_id": args.run_id,
