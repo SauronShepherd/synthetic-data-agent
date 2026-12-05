@@ -32,6 +32,34 @@ def test_pattern_task_receives_all_upstream_artifact_references() -> None:
     ):
         assert f"name: {parameter}" in block
         assert f"--{parameter.replace('_', '-')}" in block
+    for parameter in (
+        "stability_slice_columns",
+        "stability_time_grain",
+        "stability_min_support_rows",
+        "stability_min_slices",
+        "stability_max_slices",
+        "stability_max_spread",
+    ):
+        assert f"name: {parameter}" in block
+        assert f"--{parameter.replace('_', '-')}" in block
+
+
+def test_scope_and_relationship_jobs_use_separate_evidence_tables() -> None:
+    resources = (ROOT / "bundle" / "resources.yml").read_text(encoding="utf-8")
+    scope = resources.split("analyze_scope:", 1)[1].split("pattern_detector:", 1)[0]
+    patterns = resources.split("pattern_detector:", 1)[1].split("standalone_generator:", 1)[0]
+    assert "default: ${var.sda_scope_relationship_output_table}" in scope
+    assert "default: ${var.sda_scope_graph_output_table}" in scope
+    assert "default: ${var.sda_scope_relationship_output_table}_registry" in patterns
+    assert "default: ${var.sda_scope_graph_output_table}_registry" in patterns
+    assert "--artifact-registry-table" in scope
+    assert '"{{job.parameters.artifact_registry_table}}"' in scope
+    assert "name: artifact_registry_table" in scope
+    assert "default: ${var.sda_artifact_registry_table}" in scope
+    for target in (ROOT / "bundle" / "targets").glob("*.yml"):
+        text = target.read_text(encoding="utf-8")
+        assert "sda_scope_relationship_output_table:" in text
+        assert "sda_scope_graph_output_table:" in text
 
 
 def test_relationship_task_forwards_shared_artifact_registry() -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict
 from typing import Any
 
@@ -30,6 +31,9 @@ def persist_rows(
         raise ValueError("invalid artifact status")
     if not location or "." not in location:
         raise ValueError("location must be a qualified table name")
+    # A valid artifact may have no bounded detail rows (for example, a
+    # detector can legitimately find no candidates).  There is nothing to
+    # merge in that case; the lifecycle header remains the source of truth.
     if not rows:
         return
     try:
@@ -42,6 +46,8 @@ def persist_rows(
             }
             for index, row in enumerate(rows)
         ]
+        all_columns = tuple(dict.fromkeys(key for row in values for key in row))
+        values = [{column: row.get(column) for column in all_columns} for row in values]
         values = [
             {
                 key: json.dumps(value, default=str) if isinstance(value, list | dict) else value
@@ -60,19 +66,29 @@ def persist_rows(
         try:
             from delta.tables import DeltaTable
 
+            # ``delta-spark`` can be installed in a local environment even
+            # when the caller supplies a lightweight Spark test double. In
+            # that case the Delta merge path is not applicable.
+            if not hasattr(frame, "createOrReplaceTempView"):
+                _append_delta_frame(frame, location)
+                return
             frame.createOrReplaceTempView("__sda_artifact_write")
             target = DeltaTable.forName(spark, location)
             target_columns = {column.lower() for column in target.toDF().columns}
+            missing_columns = {column.lower() for column in frame.columns} - target_columns
+            if missing_columns:
+                raise PersistenceError(
+                    "Delta artifact table is missing required columns",
+                    details={"location": location, "columns": ",".join(sorted(missing_columns))},
+                )
             merge_condition = (
                 "target.artifact_id = source.artifact_id AND target.status = source.status"
             )
-            if "evidence_id" in target_columns:
+            if "evidence_id" in target_columns and "evidence_id" in {
+                column.lower() for column in frame.columns
+            }:
                 merge_condition += " AND target.evidence_id = source.evidence_id"
-            insert_values = {
-                column: f"source.{column}"
-                for column in frame.columns
-                if column.lower() in target_columns
-            }
+            insert_values = {column: f"source.{column}" for column in frame.columns}
             (
                 target.alias("target")
                 .merge(
@@ -82,13 +98,13 @@ def persist_rows(
                 .whenNotMatchedInsert(values=insert_values)
                 .execute()
             )
-        except (AttributeError, ImportError, ModuleNotFoundError):
+        except (ImportError, ModuleNotFoundError):
             frame.write.format("delta").mode("append").saveAsTable(location)
         except Exception as exc:
             if not _is_missing_table_error(exc):
                 raise
             frame.write.format("delta").mode("append").saveAsTable(location)
-    except (AttributeError, ImportError, ModuleNotFoundError):
+    except (ImportError, ModuleNotFoundError):
         frame.write.format("delta").mode("append").saveAsTable(location)
     except Exception as exc:
         raise PersistenceError(
@@ -164,6 +180,7 @@ def persist_artifact_lifecycle(
     *,
     evidence_location: str,
     registry_location: str,
+    before_complete: Callable[[], None] | None = None,
 ) -> ArtifactRef:
     """Publish one idempotent COMPLETE publication for bounded evidence.
 
@@ -175,6 +192,7 @@ def persist_artifact_lifecycle(
         raise ValueError("lifecycle publication must start with a writing artifact")
     persist_artifact_registry(spark, ref, registry_location)
     try:
+        ensure_artifact_evidence_columns(spark, evidence_location, rows)
         completed = ref.transition(ArtifactStatus.COMPLETE)
         persist_rows(
             spark,
@@ -183,6 +201,8 @@ def persist_artifact_lifecycle(
             artifact_id=completed.artifact_id,
             status=ArtifactStatus.COMPLETE.value,
         )
+        if before_complete is not None:
+            before_complete()
         persist_artifact_registry(spark, completed, registry_location)
         return completed
     except Exception as exc:
@@ -194,15 +214,77 @@ def persist_artifact_lifecycle(
         ) from exc
 
 
+def ensure_artifact_evidence_columns(spark: Any, location: str, rows: list[dict[str, Any]]) -> None:
+    """Add new evidence fields to existing Delta evidence tables safely.
+
+    Artifact evidence rows are extensible JSON-like records. Additive STRING
+    columns preserve older rows while allowing new evidence fields to be stored.
+    """
+    if not rows or not hasattr(spark, "catalog"):
+        return
+    from sda.runtime.identifiers import QualifiedName, quote_identifier
+
+    name = QualifiedName.parse(location)
+    if not spark.catalog.tableExists(name.full_name):
+        return
+    existing = {column.lower() for column in spark.table(name.quoted).columns}
+    required = {
+        column.lower()
+        for row in rows
+        for column in (*row.keys(), "artifact_id", "status", "evidence_id")
+    }
+    missing = sorted(required - existing)
+    if missing:
+        definitions = ", ".join(f"{quote_identifier(column)} STRING" for column in missing)
+        spark.sql(f"ALTER TABLE {name.quoted} ADD COLUMNS ({definitions})")
+    remaining = required - {column.lower() for column in spark.table(name.quoted).columns}
+    if remaining:
+        raise PersistenceError(
+            "artifact evidence schema migration did not add required columns",
+            details={"location": name.full_name, "columns": ",".join(sorted(remaining))},
+        )
+
+
 def persist_distributed_evidence(
     spark: Any, frame: Any, location: str, *, analysis_id: str
 ) -> None:
-    """Persist a Spark DataFrame without collecting distributed evidence to the driver."""
+    """Idempotently persist distributed evidence without collecting source rows."""
     if not location or "." not in location:
         raise ValueError("location must be a qualified table name")
     try:
-        frame.write.format("delta").mode("append").option("mergeSchema", "true").saveAsTable(
-            location
+        required = {"analysis_id", "evidence_id"}
+        if not required.issubset(set(frame.columns)):
+            raise PersistenceError(
+                "distributed evidence requires stable row identity",
+                details={"location": location, "analysis_id": analysis_id},
+            )
+        from delta.tables import DeltaTable
+
+        try:
+            target = DeltaTable.forName(spark, location)
+        except Exception as exc:
+            if not _is_missing_table_error(exc):
+                raise
+            frame.write.format("delta").mode("append").option("mergeSchema", "true").saveAsTable(
+                location
+            )
+            return
+        target_columns = {column.lower() for column in target.toDF().columns}
+        missing = {column.lower() for column in frame.columns} - target_columns
+        if missing:
+            raise PersistenceError(
+                "distributed evidence table is missing required columns",
+                details={"location": location, "columns": ",".join(sorted(missing))},
+            )
+        (
+            target.alias("target")
+            .merge(
+                frame.alias("source"),
+                "target.analysis_id = source.analysis_id "
+                "AND target.evidence_id = source.evidence_id",
+            )
+            .whenNotMatchedInsertAll()
+            .execute()
         )
     except Exception as exc:
         raise PersistenceError(
@@ -257,15 +339,25 @@ def _merge_or_append(frame: Any, spark: Any, location: str, condition: str) -> N
     try:
         from delta.tables import DeltaTable
 
+        # Lightweight local test doubles intentionally expose only ``write``;
+        # use the append fallback even when delta-spark is installed.
+        if not hasattr(frame, "alias"):
+            _append_delta_frame(frame, location)
+            return
         DeltaTable.forName(spark, location).alias("target").merge(
             frame.alias("source"), condition
         ).whenMatchedUpdateAll().whenNotMatchedInsertAll().execute()
-    except (AttributeError, ImportError, ModuleNotFoundError):
-        frame.write.format("delta").mode("append").saveAsTable(location)
+    except (ImportError, ModuleNotFoundError):
+        _append_delta_frame(frame, location)
     except Exception as exc:
         if not _is_missing_table_error(exc):
             raise
-        frame.write.format("delta").mode("append").saveAsTable(location)
+        _append_delta_frame(frame, location)
+
+
+def _append_delta_frame(frame: Any, location: str) -> None:
+    """Append a frame when the Delta merge API is unavailable or inapplicable."""
+    frame.write.format("delta").mode("append").saveAsTable(location)
 
 
 def _is_missing_table_error(exc: Exception) -> bool:

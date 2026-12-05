@@ -235,18 +235,25 @@ class PatternConfig:
     max_candidates: int = 500
     max_category_values: int = 100
     include_spearman: bool = False
+    statistical_screening_policy: str = "descriptive_no_p_values_v1"
     sensitive_value_policy: str = "no_values"
-    detector_version: str = "sda07-v1"
+    detector_version: str = "sda07-v2"
     scoring_version: str = "sda07-policy-v1"
     max_condition_depth: int = 2
     max_segment_cardinality: int = 50
     sample_fraction: float = 1.0
     sample_seed: int = 1729
     max_rows_scanned: int = 100_000
+    stability_slice_columns: tuple[str, ...] = ()
+    stability_min_support_rows: int = 20
+    stability_min_slices: int = 3
+    stability_max_slices: int = 100
+    stability_max_spread: float = 0.1
 
     def __post_init__(self) -> None:
         if (
             self.mode not in {"quick", "full"}
+            or self.statistical_screening_policy != "descriptive_no_p_values_v1"
             or self.sensitive_value_policy not in {"no_values", "fingerprints_only"}
             or self.min_support_rows < 1
             or not 0 <= self.min_support_rate <= 1
@@ -257,10 +264,22 @@ class PatternConfig:
             or not 0 < self.sample_fraction <= 1
             or self.sample_seed < 0
             or self.max_rows_scanned < 1
+            or self.stability_min_support_rows < 1
+            or self.stability_min_slices < 2
+            or self.stability_max_slices < self.stability_min_slices
+            or self.stability_max_slices > 1000
+            or not 0 <= self.stability_max_spread <= 1
             or not self.detector_version.strip()
             or not self.scoring_version.strip()
         ):
             raise ValueError("invalid pattern configuration")
+        object.__setattr__(self, "stability_slice_columns", tuple(self.stability_slice_columns))
+        if (
+            any(not column.strip() for column in self.stability_slice_columns)
+            or len(set(self.stability_slice_columns)) != len(self.stability_slice_columns)
+            or len(self.stability_slice_columns) > 10
+        ):
+            raise ValueError("stability slice columns must be unique and limited to ten")
 
     @property
     def configuration_hash(self) -> str:
@@ -322,6 +341,7 @@ class Pattern:
             raise ValueError("declared_rule lifecycle requires a declared rule origin")
         if self.lifecycle is PatternLifecycle.APPROVED_RULE and self.origin not in {
             PatternOrigin.DOMAIN_APPROVED,
+            PatternOrigin.PLATFORM,
             PatternOrigin.DESTINATION_CONSTRAINT,
         }:
             raise ValueError("approved_rule lifecycle requires an approval origin")
