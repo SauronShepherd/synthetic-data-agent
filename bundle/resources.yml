@@ -1062,6 +1062,108 @@ resources:
             dependencies:
               - ../dist/*.whl
 
+    semantic_surface:
+      name: "[${bundle.target}] SDA Semantic Surface Publisher"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: semantic-surface
+      parameters:
+        - name: fixture
+          default: sda15-semantic-smoke
+        - name: run_id
+          default: sda15-semantic-smoke
+        - name: source_table
+          default: ${var.catalog_name}.sda_integration.sda_candidate
+        - name: view_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_view
+        - name: registry_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_registry
+        - name: columns
+          default: record_id,status,event_at
+        - name: approved
+          default: "false"
+      tasks:
+        - task_key: publish_semantic_surface
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/semantic_surface_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --source-table
+              - "{{job.parameters.source_table}}"
+              - --view-table
+              - "{{job.parameters.view_table}}"
+              - --registry-table
+              - "{{job.parameters.registry_table}}"
+              - --columns
+              - "{{job.parameters.columns}}"
+              - --approved
+              - "{{job.parameters.approved}}"
+          environment_key: semantic_surface_environment
+      environments:
+        - environment_key: semantic_surface_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    semantic_query:
+      name: "[${bundle.target}] SDA Semantic Query Benchmarks"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: semantic-query
+      parameters:
+        - name: fixture
+          default: sda15-semantic-query-smoke
+        - name: run_id
+          default: sda15-semantic-query-smoke
+        - name: view_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_view
+        - name: registry_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_registry
+        - name: answer_table
+          default: ${var.catalog_name}.sda_integration.sda_genie_answers
+        - name: question_id
+          default: row_count
+        - name: evidence_status
+          default: APPROVED
+        - name: stale
+          default: "false"
+      tasks:
+        - task_key: execute_semantic_query
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/semantic_query_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --view-table
+              - "{{job.parameters.view_table}}"
+              - --registry-table
+              - "{{job.parameters.registry_table}}"
+              - --answer-table
+              - "{{job.parameters.answer_table}}"
+              - --question-id
+              - "{{job.parameters.question_id}}"
+              - --evidence-status
+              - "{{job.parameters.evidence_status}}"
+              - --stale
+              - "{{job.parameters.stale}}"
+          environment_key: semantic_query_environment
+      environments:
+        - environment_key: semantic_query_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
     privacy_validator:
       name: "[${bundle.target}] SDA Privacy Validator"
       max_concurrent_runs: 1
