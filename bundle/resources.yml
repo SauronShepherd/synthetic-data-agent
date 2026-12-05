@@ -1015,10 +1015,16 @@ resources:
           default: sda_dev.sda_integration.sda13_noisy__sda13_real_20261127
         - name: report_table
           default: sda_dev.sda_integration.sda14_quality_reports
+        - name: truth_ledger_table
+          default: ""
         - name: expected_count
           default: "40"
+        - name: expected_baseline_count
+          default: ""
         - name: expected_defects
           default: "4"
+        - name: expected_defect_type
+          default: malformed_value
         - name: intended_use
           default: qa
       tasks:
@@ -1036,15 +1042,86 @@ resources:
               - "{{job.parameters.candidate_table}}"
               - --report-table
               - "{{job.parameters.report_table}}"
+              - --truth-ledger-table
+              - "{{job.parameters.truth_ledger_table}}"
               - --expected-count
               - "{{job.parameters.expected_count}}"
+              - --expected-baseline-count
+              - "{{job.parameters.expected_baseline_count}}"
               - --expected-defects
               - "{{job.parameters.expected_defects}}"
+              - --expected-defect-type
+              - "{{job.parameters.expected_defect_type}}"
               - --intended-use
               - "{{job.parameters.intended_use}}"
           environment_key: quality_validator_environment
       environments:
         - environment_key: quality_validator_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
+    privacy_validator:
+      name: "[${bundle.target}] SDA Privacy Validator"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: privacy-validation
+      parameters:
+        - name: fixture
+          default: sda14-privacy-smoke
+        - name: run_id
+          default: sda14-privacy-smoke
+        - name: candidate_table
+          default: ${var.catalog_name}.sda_integration.sda_candidate
+        - name: report_table
+          default: ${var.catalog_name}.sda_integration.sda_privacy_reports
+        - name: direct_identifier_columns
+          default: ""
+        - name: approved_columns
+          default: ""
+        - name: quasi_identifier_columns
+          default: ""
+        - name: reference_table
+          default: ""
+        - name: max_duplicate_rows
+          default: "0"
+        - name: max_reference_matches
+          default: "0"
+        - name: min_quasi_group_size
+          default: "2"
+      tasks:
+        - task_key: validate_privacy
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/privacy_validate_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --candidate-table
+              - "{{job.parameters.candidate_table}}"
+              - --report-table
+              - "{{job.parameters.report_table}}"
+              - --direct-identifier-columns
+              - "{{job.parameters.direct_identifier_columns}}"
+              - --approved-columns
+              - "{{job.parameters.approved_columns}}"
+              - --quasi-identifier-columns
+              - "{{job.parameters.quasi_identifier_columns}}"
+              - --reference-table
+              - "{{job.parameters.reference_table}}"
+              - --max-duplicate-rows
+              - "{{job.parameters.max_duplicate_rows}}"
+              - --max-reference-matches
+              - "{{job.parameters.max_reference_matches}}"
+              - --min-quasi-group-size
+              - "{{job.parameters.min_quasi_group_size}}"
+          environment_key: privacy_validator_environment
+      environments:
+        - environment_key: privacy_validator_environment
           spec:
             environment_version: "2"
             dependencies:
