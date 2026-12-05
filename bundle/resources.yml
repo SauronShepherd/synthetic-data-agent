@@ -855,6 +855,87 @@ resources:
             dependencies:
               - ../dist/*.whl
 
+    stream_generator:
+      name: "[${bundle.target}] SDA Deterministic Stream Generator"
+      max_concurrent_runs: 1
+      timeout_seconds: 7200
+      tags:
+        workload: sda
+        stage: streaming-generation
+      parameters:
+        - name: fixture
+          default: sda-stream-smoke
+        - name: run_id
+          default: sda-stream-smoke
+        - name: staging_schema
+          default: ${var.catalog_name}.sda_integration
+        - name: stream_id
+          default: sda-stream
+        - name: plan_fingerprint
+          default: sda-stream-plan
+        - name: event_count
+          default: "20"
+        - name: events_per_second
+          default: "1.0"
+        - name: start_time
+          default: "2020-01-01T00:00:00+00:00"
+        - name: schema_version
+          default: "1"
+        - name: checkpoint_id
+          default: ${var.sda_stream_checkpoint_volume}
+        - name: query_id
+          default: sda-stream-query
+        - name: watermark_delay_seconds
+          default: "0.0"
+        - name: mode
+          default: bounded
+        - name: seed
+          default: "1729"
+        - name: max_events
+          default: "100000"
+      tasks:
+        - task_key: generate_stream
+          spark_python_task:
+            python_file: ../src/sda/job_entrypoints/stream_generate_spark.py
+            parameters:
+              - --fixture
+              - "{{job.parameters.fixture}}"
+              - --run-id
+              - "{{job.parameters.run_id}}"
+              - --staging-schema
+              - "{{job.parameters.staging_schema}}"
+              - --stream-id
+              - "{{job.parameters.stream_id}}"
+              - --plan-fingerprint
+              - "{{job.parameters.plan_fingerprint}}"
+              - --event-count
+              - "{{job.parameters.event_count}}"
+              - --events-per-second
+              - "{{job.parameters.events_per_second}}"
+              - --start-time
+              - "{{job.parameters.start_time}}"
+              - --schema-version
+              - "{{job.parameters.schema_version}}"
+              - --checkpoint-id
+              - "{{job.parameters.checkpoint_id}}"
+              - --query-id
+              - "{{job.parameters.query_id}}"
+              - --watermark-delay-seconds
+              - "{{job.parameters.watermark_delay_seconds}}"
+              - --mode
+              - "{{job.parameters.mode}}"
+              - --seed
+              - "{{job.parameters.seed}}"
+              - --max-events
+              - "{{job.parameters.max_events}}"
+          environment_key: stream_generator_environment
+      environments:
+        - environment_key: stream_generator_environment
+          spec:
+            environment_version: "2"
+            dependencies:
+              - ../dist/*.whl
+
     validate_generated:
       name: "[${bundle.target}] SDA Validate Generated Data"
       max_concurrent_runs: 1
