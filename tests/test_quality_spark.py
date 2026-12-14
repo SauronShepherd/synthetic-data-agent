@@ -57,6 +57,35 @@ def test_quality_spark_records_missing_candidate_columns_before_column_expressio
     assert '"missing_candidate_key": not has_record_id' in source
 
 
+@pytest.mark.spark
+def test_changed_rows_compare_all_common_columns_not_only_email() -> None:
+    from pyspark.sql import SparkSession
+    from pyspark.sql import functions as F
+
+    from sda.quality_spark import _changed_rows_by_key
+
+    spark = (
+        SparkSession.builder.master("local[1]")
+        .appName("sda14-quality-change-detection-test")
+        .config("spark.ui.enabled", "false")
+        .getOrCreate()
+    )
+    try:
+        schema = "record_id string, email string, status string, event_at string"
+        baseline = spark.createDataFrame(
+            [("1", "a@example.test", "active", "2025-01-01")], schema
+        )
+        candidate = spark.createDataFrame(
+            [("1", "a@example.test", "inactive", "2025-01-01")], schema
+        )
+        changed, compared_columns = _changed_rows_by_key(F, baseline, candidate, key="record_id")
+        assert changed is not None
+        assert compared_columns == ("email", "status", "event_at")
+        assert changed.count() == 1
+    finally:
+        spark.stop()
+
+
 def test_quality_entrypoint_accepts_an_explicit_artifact_bundle() -> None:
     from sda.job_entrypoints.quality_validate_spark import _supporting_artifacts
 

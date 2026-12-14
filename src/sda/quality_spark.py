@@ -90,6 +90,40 @@ def _table_identity(value: str, *, baseline: QualifiedName, candidate: Qualified
     return str(_name(value).full_name)
 
 
+def _changed_rows_by_key(
+    F: Any, baseline: Any, candidate: Any, *, key: str
+) -> tuple[Any | None, tuple[str, ...]]:
+    """Return rows whose common non-key values differ, without exposing values."""
+    if key not in baseline.columns or key not in candidate.columns:
+        return None, ()
+    compared_columns = tuple(
+        column for column in baseline.columns if column != key and column in candidate.columns
+    )
+    baseline_values = baseline.select(
+        _column(F, key).alias("__sda_key"),
+        *[
+            _column(F, column).alias(f"__sda_baseline_{index}")
+            for index, column in enumerate(compared_columns)
+        ],
+    )
+    candidate_values = candidate.select(
+        _column(F, key).alias("__sda_key"),
+        *[
+            _column(F, column).alias(f"__sda_candidate_{index}")
+            for index, column in enumerate(compared_columns)
+        ],
+    )
+    changed_condition = F.lit(False)
+    for index in range(len(compared_columns)):
+        changed_condition = changed_condition | ~F.col(
+            f"__sda_baseline_{index}"
+        ).eqNullSafe(F.col(f"__sda_candidate_{index}"))
+    return (
+        baseline_values.join(candidate_values, "__sda_key", "inner").where(changed_condition),
+        compared_columns,
+    )
+
+
 def _metric_receipt(
     domain: str,
     receipt_id: str,
@@ -606,35 +640,10 @@ def validate_quality_spark(
                 .count()
             )
 
-    compared_columns: tuple[str, ...] = ()
-    if has_record_id and "record_id" in left.columns:
-        compared_columns = tuple(
-            column
-            for column in left.columns
-            if column != "record_id" and column in right.columns
-        )
-        baseline_values = left.select(
-            _column(F, "record_id").alias("__sda_key"),
-            *[
-                _column(F, column).alias(f"__sda_baseline_{index}")
-                for index, column in enumerate(compared_columns)
-            ],
-        )
-        candidate_values = right.select(
-            _column(F, "record_id").alias("__sda_key"),
-            *[
-                _column(F, column).alias(f"__sda_candidate_{index}")
-                for index, column in enumerate(compared_columns)
-            ],
-        )
-        changed_condition = F.lit(False)
-        for index in range(len(compared_columns)):
-            changed_condition = changed_condition | ~F.col(
-                f"__sda_baseline_{index}"
-            ).eqNullSafe(F.col(f"__sda_candidate_{index}"))
-        changed = baseline_values.join(candidate_values, "__sda_key", "inner").where(
-            changed_condition
-        )
+    changed, compared_columns = _changed_rows_by_key(
+        F, left, right, key="record_id"
+    )
+    if changed is not None:
         candidate_changed_rows = changed.count()
         if ledger_frame is not None:
             ledger_keys = ledger_frame.select(F.col("record_id").alias("__sda_key")).distinct()
