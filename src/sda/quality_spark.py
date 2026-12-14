@@ -198,11 +198,21 @@ def validate_quality_spark(
                 "hard_gate": True,
             }
         )
+    for receipt in supporting.receipts:
+        checks.append(
+            {
+                "check_id": f"evidence:{receipt.domain}:{receipt.receipt_id}",
+                "status": receipt.status,
+                "message": "typed prior-series evidence receipt",
+                "evidence": receipt.to_dict(),
+                "hard_gate": receipt.hard_gate,
+            }
+        )
     support_status = (
         "FAIL"
-        if supporting["hard_failures"]
+        if supporting.hard_failures
         else "WARN"
-        if supporting["not_evaluated"] or supporting["soft_warnings"]
+        if supporting.not_evaluated or supporting.soft_warnings
         else "PASS"
     )
     checks.append(
@@ -210,8 +220,8 @@ def validate_quality_spark(
             "check_id": "supporting_evidence",
             "status": support_status,
             "message": "prior-series evidence receipts are recorded without a universal score",
-            "hard_gate": bool(supporting["hard_failures"]),
-            **supporting,
+            "hard_gate": bool(supporting.hard_failures),
+            "evidence": supporting.to_dict(),
         }
     )
     status = (
@@ -228,7 +238,7 @@ def validate_quality_spark(
         "baseline_table": baseline.full_name,
         "candidate_table": candidate.full_name,
         "report_table": report.full_name,
-        "supporting_evidence": supporting,
+        "supporting_evidence": supporting.to_dict(),
         "checks": checks,
     }
     payload["report_fingerprint"] = fingerprint(payload)

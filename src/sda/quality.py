@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from sda.artifacts.fingerprint import fingerprint
-from sda.quality_evidence import QualityEvidenceError, compose_supporting_evidence
+from sda.quality_evidence import (
+    QualityEvidenceError,
+    QualityEvidenceSummary,
+    compose_supporting_evidence,
+)
 
 
 class QualityError(ValueError):
@@ -47,6 +51,9 @@ class QualityReport:
     technical_disposition: str
     soft_score: float | None = None
     schema_version: str = "quality-report"
+    supporting_evidence: QualityEvidenceSummary = field(
+        default_factory=QualityEvidenceSummary.empty
+    )
 
     def __post_init__(self) -> None:
         if not self.intended_use.strip():
@@ -64,10 +71,12 @@ class QualityReport:
             raise QualityError("quality disposition does not match hard-gate checks")
         if self.soft_score is not None and not 0.0 <= self.soft_score <= 1.0:
             raise QualityError("quality soft_score must be between zero and one")
+        if not isinstance(self.supporting_evidence, QualityEvidenceSummary):
+            raise QualityError("quality supporting_evidence must be a typed evidence summary")
 
     @property
     def fingerprint(self) -> str:
-        return fingerprint(self)
+        return str(fingerprint(self))
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -75,6 +84,7 @@ class QualityReport:
             "intended_use": self.intended_use,
             "technical_disposition": self.technical_disposition,
             "soft_score": self.soft_score,
+            "supporting_evidence": self.supporting_evidence.to_dict(),
             "fingerprint": self.fingerprint,
             "schema_version": self.schema_version,
         }
@@ -117,24 +127,38 @@ def evaluate_quality(
         ),
     ]
     values = [row.get(unique_key) for row in rows]
-    unique = len(values) == len(set(values)) and None not in values
+    try:
+        distinct_values = set(values)
+    except TypeError as exc:
+        raise QualityError("unique key values must be hashable scalars") from exc
+    unique = len(values) == len(distinct_values) and None not in values
     checks.append(
         QualityCheck(
             f"unique:{unique_key}",
             "PASS" if unique else "FAIL",
             "key is unique and non-null",
-            {"rows": len(values), "distinct": len(set(values)), "nulls": values.count(None)},
+            {"rows": len(values), "distinct": len(distinct_values), "nulls": values.count(None)},
         )
     )
     try:
         supporting = compose_supporting_evidence(supporting_receipts)
     except QualityEvidenceError as exc:
         raise QualityError(str(exc)) from exc
+    for receipt in supporting.receipts:
+        checks.append(
+            QualityCheck(
+                f"evidence:{receipt.domain}:{receipt.receipt_id}",
+                receipt.status,
+                "typed prior-series evidence receipt",
+                receipt.to_dict(),
+                hard_gate=receipt.hard_gate,
+            )
+        )
     support_status = (
         "FAIL"
-        if supporting["hard_failures"]
+        if supporting.hard_failures
         else "WARN"
-        if supporting["not_evaluated"] or supporting["soft_warnings"]
+        if supporting.not_evaluated or supporting.soft_warnings
         else "PASS"
     )
     checks.append(
@@ -142,14 +166,18 @@ def evaluate_quality(
             "supporting_evidence",
             support_status,
             "prior-series evidence receipts are recorded without a universal score",
-            supporting,
-            hard_gate=bool(supporting["hard_failures"]),
+            supporting.to_dict(),
+            hard_gate=bool(supporting.hard_failures),
         )
     )
+    # Keep the optional local score over the direct structural checks only.
+    # Prior-domain receipts remain visible and typed, but are never flattened
+    # into a universal quality number.
     score_checks = [
         check
         for check in checks
-        if not (check.check_id == "supporting_evidence" and supporting["not_evaluated"])
+        if not check.check_id.startswith("evidence:")
+        and check.check_id != "supporting_evidence"
     ]
     score = sum(check.status == "PASS" for check in score_checks) / len(score_checks)
     return QualityReport(
@@ -157,4 +185,5 @@ def evaluate_quality(
         intended_use,
         "FAIL" if any(c.status == "FAIL" and c.hard_gate for c in checks) else "PASS",
         score,
+        supporting_evidence=supporting,
     )

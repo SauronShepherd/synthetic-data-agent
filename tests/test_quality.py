@@ -69,6 +69,12 @@ def test_quality_keeps_soft_supporting_warnings_out_of_technical_disposition() -
                 "status": "WARN",
                 "fingerprint": "fp-1",
                 "source": "workspace.sda_integration.profile",
+                "metrics": {
+                    "columns_evaluated": 2,
+                    "metrics_evaluated": 4,
+                    "outlier_findings": 1,
+                    "unavailable_metrics": 0,
+                },
             },
         ),
     )
