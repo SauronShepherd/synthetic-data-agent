@@ -8,7 +8,9 @@ from typing import Any
 
 from sda.artifacts.fingerprint import fingerprint
 from sda.quality_evidence import (
+    PriorEvidenceArtifacts,
     QualityEvidenceError,
+    QualityEvidenceReceipt,
     QualityEvidenceSummary,
     compose_supporting_evidence,
 )
@@ -50,7 +52,7 @@ class QualityReport:
     intended_use: str
     technical_disposition: str
     soft_score: float | None = None
-    schema_version: str = "quality-report"
+    schema_version: str = "quality-report-v2"
     supporting_evidence: QualityEvidenceSummary = field(
         default_factory=QualityEvidenceSummary.empty
     )
@@ -97,9 +99,10 @@ def evaluate_quality(
     required_columns: tuple[str, ...],
     unique_key: str,
     intended_use: str,
-    supporting_receipts: Sequence[Mapping[str, Any]] = (),
+    supporting_receipts: Sequence[Mapping[str, Any] | QualityEvidenceReceipt] = (),
+    supporting_artifacts: PriorEvidenceArtifacts | Mapping[str, Any] | None = None,
 ) -> QualityReport:
-    """Evaluate a small fixture without rescanning source or inventing rules."""
+    """Evaluate a bounded fixture and attach typed prior-series evidence."""
     if expected_count < 0:
         raise QualityError("expected_count must not be negative")
     columns = set().union(*(row.keys() for row in rows)) if rows else set()
@@ -141,7 +144,10 @@ def evaluate_quality(
         )
     )
     try:
-        supporting = compose_supporting_evidence(supporting_receipts)
+        supporting = compose_supporting_evidence(
+            supporting_receipts,
+            artifacts=supporting_artifacts,
+        )
     except QualityEvidenceError as exc:
         raise QualityError(str(exc)) from exc
     for receipt in supporting.receipts:

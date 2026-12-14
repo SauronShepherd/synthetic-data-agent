@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from sda.quality_evidence import (
+    PriorEvidenceArtifacts,
     QualityEvidenceError,
     compose_supporting_evidence,
     receipt_from_join_metrics,
@@ -213,3 +214,152 @@ def test_empty_receipts_are_explicitly_not_evaluated() -> None:
 
     assert result["not_evaluated"] is True
     assert result["receipt_count"] == 0
+
+
+def test_prior_artifact_bundle_materializes_typed_receipts() -> None:
+    bundle = PriorEvidenceArtifacts(
+        table_profile={
+            "profile_id": "profile-quick",
+            "source_table": "workspace.sda_integration.orders",
+            "source_row_count": {"value": None, "method": "unavailable"},
+            "column_count": 2,
+            "profiled_column_count": 2,
+            "skipped_columns": [],
+            "warnings": [],
+            "column_profiles": [
+                {
+                    "metrics": {"mean": {"value": 2, "method": "exact"}},
+                    "null_rate": {"value": 0.0, "method": "sampled"},
+                    "outlier_findings": [],
+                },
+                {
+                    "metrics": {"top": {"value": 1, "method": "exact"}},
+                    "null_rate": {"value": 0.25, "method": "sampled"},
+                    "outlier_findings": [],
+                },
+            ],
+        },
+        pattern_result={
+            "receipt": {
+                "rules_evaluated": 2,
+                "conflicts_found": 0,
+                "patterns_emitted": 1,
+                "patterns_review_required": 0,
+                "patterns_rejected": 0,
+                "patterns_insufficient": 0,
+            },
+            "artifact_ref": {
+                "artifact_id": "patterns-1",
+                "primary_location": "workspace.sda_integration.patterns",
+                "content_checksum": "patterns-fp",
+            },
+        },
+        relationship_metrics={
+            "non_null_child_rows": 2,
+            "matched_child_rows": 2,
+            "orphan_child_rows": 0,
+            "distinct_child_keys": 2,
+            "matched_distinct_child_keys": 2,
+            "parent_uniqueness_ratio": 1.0,
+            "child_null_rate": 0.0,
+            "child_row_coverage": 1.0,
+            "child_value_coverage": 1.0,
+            "orphan_rate": 0.0,
+            "parent_reference_rate": 1.0,
+            "cardinality": "one_to_one",
+        },
+        join_metrics={
+            "populated_child_rows": 2,
+            "matched_child_rows": 1,
+            "orphan_rows": 1,
+            "nullable_child_rows": 0,
+            "parent_reference_rate": 0.5,
+        },
+        topology_result={
+            "metrics": {
+                "node_count": 4,
+                "edge_count": 3,
+                "isolate_count": 1,
+                "component_count": 1,
+            },
+            "duplicate_nodes": 0,
+            "duplicate_edges": 0,
+            "unknown_endpoints": 0,
+            "self_loops": 0,
+            "output_fingerprint": "topology-fp",
+        },
+        noise_result={
+            "result_rows": 4,
+            "mutation_count": 1,
+            "truth_ledger": [{"defect_type": "malformed_value"}],
+            "output_fingerprint": "noise-fp",
+        },
+    )
+
+    summary = compose_supporting_evidence(artifacts=bundle)
+
+    assert summary.receipt_count == 8
+    assert set(summary.domains) == {
+        "business_rules",
+        "distribution",
+        "joins",
+        "noise",
+        "nulls",
+        "profile",
+        "relationships",
+        "topology",
+    }
+    assert all(receipt.metrics is not None for receipt in summary.receipts)
+    assert summary.receipts[0].to_dict()["metrics"]
+
+
+def test_noise_result_adapter_preserves_row_changing_stream_accounting() -> None:
+    from sda.noise import NoisePlan, apply_noise
+    from sda.quality_evidence import receipt_from_noise_result
+
+    baseline = tuple(
+        {"event_id": str(index), "event_time": f"2025-01-0{index + 1}"}
+        for index in range(3)
+    )
+    from sda.artifacts.fingerprint import fingerprint
+
+    baseline_fingerprint = fingerprint(baseline)
+    result = apply_noise(
+        baseline,
+        NoisePlan(
+            "stream-noise",
+            baseline_fingerprint,
+            defect_type="missing_stream_event",
+            budget=1,
+        ),
+        column="event_time",
+    )
+
+    receipt = receipt_from_noise_result(result)
+
+    assert receipt.to_dict()["metrics"] == {
+        "clean_rows": 3,
+        "noisy_rows": 2,
+        "requested_defects": 1,
+        "applied_defects": 1,
+    }
+
+
+def test_topology_result_adapter_derives_structural_counts_without_rows() -> None:
+    from sda.quality_evidence import receipt_from_topology_result
+    from sda.topology import GraphKind, TopologyPlan, generate_topology
+
+    result = generate_topology(
+        TopologyPlan("quality-topology", "plan-fp", 3, 2, kind=GraphKind.DIRECTED)
+    )
+
+    receipt = receipt_from_topology_result(result)
+
+    assert receipt.to_dict()["metrics"] == {
+        "node_count": 3,
+        "edge_count": 2,
+        "duplicate_nodes": 0,
+        "duplicate_edges": 0,
+        "orphan_edges": 0,
+        "self_loops": 0,
+    }

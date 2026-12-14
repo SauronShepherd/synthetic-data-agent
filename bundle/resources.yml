@@ -1029,6 +1029,8 @@ resources:
           default: qa
         - name: supporting_receipts_json
           default: "[]"
+        - name: supporting_artifacts_json
+          default: "{}"
       tasks:
         - task_key: validate_quality
           spark_python_task:
@@ -1058,6 +1060,8 @@ resources:
               - "{{job.parameters.intended_use}}"
               - --supporting-receipts-json
               - "{{job.parameters.supporting_receipts_json}}"
+              - --supporting-artifacts-json
+              - "{{job.parameters.supporting_artifacts_json}}"
           environment_key: quality_validator_environment
       environments:
         - environment_key: quality_validator_environment

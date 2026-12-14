@@ -7,7 +7,14 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sda.artifacts.fingerprint import fingerprint
-from sda.quality_evidence import QualityEvidenceError, compose_supporting_evidence
+from sda.quality import QualityCheck, QualityReport
+from sda.quality_evidence import (
+    PriorEvidenceArtifacts,
+    QualityEvidenceError,
+    QualityEvidenceReceipt,
+    QualityEvidenceSummary,
+    compose_supporting_evidence,
+)
 from sda.runtime.identifiers import QualifiedName
 
 
@@ -20,6 +27,53 @@ def _name(value: str) -> QualifiedName:
         return QualifiedName.parse(value)
     except Exception as exc:
         raise QualitySparkError("expected a safe catalog.schema.table name") from exc
+
+
+def _quality_report_from_spark_checks(
+    checks: Sequence[Mapping[str, Any]],
+    *,
+    intended_use: str,
+    supporting_evidence: QualityEvidenceSummary,
+) -> QualityReport:
+    """Materialize the distributed checks as the same typed local report."""
+    quality_checks: list[QualityCheck] = []
+    for raw in checks:
+        check_id = raw.get("check_id")
+        status = raw.get("status")
+        if not isinstance(check_id, str) or not isinstance(status, str):
+            raise QualitySparkError("Spark quality checks require string identity and status")
+        hard_gate = raw.get("hard_gate", True)
+        if not isinstance(hard_gate, bool):
+            raise QualitySparkError("Spark quality checks require a boolean hard_gate")
+        evidence = {
+            key: value
+            for key, value in raw.items()
+            if key not in {"check_id", "status", "message", "hard_gate", "evidence"}
+        }
+        raw_evidence = raw.get("evidence")
+        if isinstance(raw_evidence, Mapping):
+            evidence = {**dict(raw_evidence), **evidence}
+        quality_checks.append(
+            QualityCheck(
+                check_id,
+                status,
+                str(raw.get("message") or "Spark quality validation check"),
+                evidence,
+                hard_gate=hard_gate,
+            )
+        )
+    disposition = (
+        "FAIL"
+        if any(check.status == "FAIL" and check.hard_gate for check in quality_checks)
+        else "PASS"
+    )
+    return QualityReport(
+        tuple(quality_checks),
+        intended_use,
+        disposition,
+        soft_score=None,
+        supporting_evidence=supporting_evidence,
+    )
 
 
 def validate_quality_spark(
@@ -35,9 +89,10 @@ def validate_quality_spark(
     truth_ledger_table: str | None = None,
     expected_defect_type: str | None = None,
     intended_use: str = "qa",
-    supporting_receipts: Sequence[Mapping[str, Any]] | None = None,
+    supporting_receipts: Sequence[Mapping[str, Any] | QualityEvidenceReceipt] | None = None,
+    supporting_artifacts: PriorEvidenceArtifacts | Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Run structural gates and compose bounded receipts from SDA 01-13."""
+    """Run structural gates and materialize a typed report from SDA 01-13 evidence."""
     baseline = _name(baseline_table)
     candidate = _name(candidate_table)
     report = _name(report_table)
@@ -109,7 +164,10 @@ def validate_quality_spark(
     actual_defects = ledger_count if ledger is not None else malformed
     candidate_defects = malformed
     try:
-        supporting = compose_supporting_evidence(supporting_receipts)
+        supporting = compose_supporting_evidence(
+            supporting_receipts,
+            artifacts=supporting_artifacts,
+        )
     except QualityEvidenceError as exc:
         raise QualitySparkError(str(exc)) from exc
     checks = [
@@ -224,11 +282,13 @@ def validate_quality_spark(
             "evidence": supporting.to_dict(),
         }
     )
-    status = (
-        "FAIL"
-        if any(check["status"] == "FAIL" and check.get("hard_gate", True) for check in checks)
-        else "PASS"
+    quality_report = _quality_report_from_spark_checks(
+        checks,
+        intended_use=intended_use,
+        supporting_evidence=supporting,
     )
+    quality_report_dict = quality_report.to_dict()
+    status = quality_report.technical_disposition
     payload = {
         "run_id": run_id,
         "intended_use": intended_use,
@@ -240,6 +300,8 @@ def validate_quality_spark(
         "report_table": report.full_name,
         "supporting_evidence": supporting.to_dict(),
         "checks": checks,
+        "quality_report": quality_report_dict,
+        "quality_report_fingerprint": quality_report_dict["fingerprint"],
     }
     payload["report_fingerprint"] = fingerprint(payload)
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{report.catalog}`.`{report.schema}`")

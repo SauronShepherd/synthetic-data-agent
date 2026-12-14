@@ -31,7 +31,7 @@ PRIOR_EVIDENCE_DOMAINS = frozenset(
 
 # Privacy deliberately is not in this set: it has its own report and gate.
 SUPPORTED_DOMAINS = PRIOR_EVIDENCE_DOMAINS
-QUALITY_EVIDENCE_SCHEMA_VERSION = "quality-evidence-v2"
+QUALITY_EVIDENCE_SCHEMA_VERSION = "quality-evidence-v3"
 
 _DOMAIN_ALIASES = {
     "profiles": "profile",
@@ -103,6 +103,11 @@ def _mapping(value: Any, *, field_name: str) -> dict[str, Any]:
         result = to_dict()
         if isinstance(result, Mapping):
             return dict(result)
+    as_dict = getattr(value, "asDict", None)
+    if callable(as_dict):
+        result = as_dict(recursive=True)
+        if isinstance(result, Mapping):
+            return dict(result)
     raise QualityEvidenceError(f"supporting evidence {field_name} must be an object")
 
 
@@ -126,15 +131,24 @@ def _required_metric(raw: Mapping[str, Any], names: tuple[str, ...], *, domain: 
 class ProfileEvidenceMetrics:
     """Aggregate accounting emitted by a table profile."""
 
-    row_count: int
+    row_count: int | None
     column_count: int
     profiled_column_count: int
     skipped_column_count: int = 0
     warning_count: int = 0
+    row_count_available: bool = True
 
     def __post_init__(self) -> None:
+        if self.row_count is None:
+            if self.row_count_available:
+                raise QualityEvidenceError(
+                    "row_count_available must be false when profile row_count is unavailable"
+                )
+        else:
+            _count(self.row_count, field_name="row_count")
+        if not isinstance(self.row_count_available, bool):
+            raise QualityEvidenceError("row_count_available must be boolean")
         for name in (
-            "row_count",
             "column_count",
             "profiled_column_count",
             "skipped_column_count",
@@ -154,6 +168,7 @@ class ProfileEvidenceMetrics:
             value,
             allowed={
                 "row_count",
+                "row_count_available",
                 "column_count",
                 "profiled_column_count",
                 "skipped_column_count",
@@ -161,10 +176,9 @@ class ProfileEvidenceMetrics:
             },
             domain="profile",
         )
+        row_count = _required_metric(raw, ("row_count",), domain="profile")
         return cls(
-            row_count=_count(
-                _required_metric(raw, ("row_count",), domain="profile"), field_name="row_count"
-            ),
+            row_count=None if row_count is None else _count(row_count, field_name="row_count"),
             column_count=_count(
                 _required_metric(raw, ("column_count",), domain="profile"),
                 field_name="column_count",
@@ -177,6 +191,7 @@ class ProfileEvidenceMetrics:
                 raw.get("skipped_column_count", 0), field_name="skipped_column_count"
             ),
             warning_count=_count(raw.get("warning_count", 0), field_name="warning_count"),
+            row_count_available=raw.get("row_count_available", row_count is not None),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -242,6 +257,7 @@ class NullEvidenceMetrics:
     columns_with_nulls: int
     max_null_rate: float
     conditional_segments_evaluated: int = 0
+    unavailable_metrics: int = 0
 
     def __post_init__(self) -> None:
         _count(self.columns_evaluated, field_name="columns_evaluated")
@@ -249,6 +265,7 @@ class NullEvidenceMetrics:
         _count(
             self.conditional_segments_evaluated, field_name="conditional_segments_evaluated"
         )
+        _count(self.unavailable_metrics, field_name="unavailable_metrics")
         _ratio(self.max_null_rate, field_name="max_null_rate")
         if self.columns_with_nulls > self.columns_evaluated:
             raise QualityEvidenceError("columns_with_nulls cannot exceed columns_evaluated")
@@ -262,6 +279,7 @@ class NullEvidenceMetrics:
                 "columns_with_nulls",
                 "max_null_rate",
                 "conditional_segments_evaluated",
+                "unavailable_metrics",
             },
             domain="nulls",
         )
@@ -281,6 +299,9 @@ class NullEvidenceMetrics:
             conditional_segments_evaluated=_count(
                 raw.get("conditional_segments_evaluated", 0),
                 field_name="conditional_segments_evaluated",
+            ),
+            unavailable_metrics=_count(
+                raw.get("unavailable_metrics", 0), field_name="unavailable_metrics"
             ),
         )
 
@@ -517,6 +538,77 @@ class RelationshipEvidenceMetrics:
 
 
 @dataclass(frozen=True, slots=True)
+class RelationshipCoverageEvidenceMetrics:
+    """Minimal relationship coverage emitted by a relational validation report."""
+
+    populated_child_rows: int
+    matched_child_rows: int
+    orphan_child_rows: int
+    nullable_child_rows: int
+    parent_reference_rate: float
+    warning_count: int = 0
+
+    def __post_init__(self) -> None:
+        for name in (
+            "populated_child_rows",
+            "matched_child_rows",
+            "orphan_child_rows",
+            "nullable_child_rows",
+            "warning_count",
+        ):
+            _count(getattr(self, name), field_name=name)
+        _ratio(self.parent_reference_rate, field_name="parent_reference_rate")
+        if self.matched_child_rows + self.orphan_child_rows != self.populated_child_rows:
+            raise QualityEvidenceError(
+                "matched_child_rows and orphan_child_rows must sum to populated_child_rows"
+            )
+
+    @classmethod
+    def from_mapping(
+        cls, value: Mapping[str, Any], *, domain: str
+    ) -> RelationshipCoverageEvidenceMetrics:
+        raw = _strict_metrics(
+            value,
+            allowed={
+                "populated_child_rows",
+                "non_null_child_rows",
+                "matched_child_rows",
+                "orphan_child_rows",
+                "orphan_rows",
+                "nullable_child_rows",
+                "parent_reference_rate",
+                "warning_count",
+            },
+            domain=domain,
+        )
+        populated = _required_metric(
+            raw,
+            ("populated_child_rows", "non_null_child_rows"),
+            domain=domain,
+        )
+        orphan = _required_metric(raw, ("orphan_child_rows", "orphan_rows"), domain=domain)
+        return cls(
+            populated_child_rows=_count(populated, field_name="populated_child_rows"),
+            matched_child_rows=_count(
+                _required_metric(raw, ("matched_child_rows",), domain=domain),
+                field_name="matched_child_rows",
+            ),
+            orphan_child_rows=_count(orphan, field_name="orphan_child_rows"),
+            nullable_child_rows=_count(
+                raw.get("nullable_child_rows", 0), field_name="nullable_child_rows"
+            ),
+            parent_reference_rate=_ratio(
+                _required_metric(raw, ("parent_reference_rate",), domain=domain),
+                field_name="parent_reference_rate",
+            ),
+            warning_count=_count(raw.get("warning_count", 0), field_name="warning_count"),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
 class TopologyEvidenceMetrics:
     """Structural counts emitted by the SDA 12 topology adapter."""
 
@@ -595,10 +687,12 @@ class NoiseEvidenceMetrics:
     def __post_init__(self) -> None:
         for name in ("clean_rows", "noisy_rows", "requested_defects", "applied_defects"):
             _count(getattr(self, name), field_name=name)
-        if self.noisy_rows != self.clean_rows:
-            raise QualityEvidenceError("noisy_rows must preserve the clean row count")
-        if self.requested_defects > self.clean_rows or self.applied_defects > self.noisy_rows:
+        if self.requested_defects > self.clean_rows:
             raise QualityEvidenceError("noise defects cannot exceed the available rows")
+        if self.applied_defects > self.requested_defects:
+            raise QualityEvidenceError("applied noise defects exceed requested defects")
+        if self.applied_defects > max(self.clean_rows, self.noisy_rows):
+            raise QualityEvidenceError("applied noise defects exceed the available rows")
 
     @classmethod
     def from_mapping(cls, value: Mapping[str, Any]) -> NoiseEvidenceMetrics:
@@ -653,6 +747,7 @@ EvidenceMetrics: TypeAlias = (
     | NullEvidenceMetrics
     | BusinessRuleEvidenceMetrics
     | RelationshipEvidenceMetrics
+    | RelationshipCoverageEvidenceMetrics
     | TopologyEvidenceMetrics
     | NoiseEvidenceMetrics
 )
@@ -686,6 +781,10 @@ def _parse_metrics(domain: str, value: Any) -> EvidenceMetrics:
         return value
     if domain in {"relationships", "joins"} and isinstance(value, RelationshipEvidenceMetrics):
         return value
+    if domain in {"relationships", "joins"} and isinstance(
+        value, RelationshipCoverageEvidenceMetrics
+    ):
+        return value
     if domain == "topology" and isinstance(value, TopologyEvidenceMetrics):
         return value
     if domain == "noise" and isinstance(value, NoiseEvidenceMetrics):
@@ -696,7 +795,23 @@ def _parse_metrics(domain: str, value: Any) -> EvidenceMetrics:
         raise QualityEvidenceError(f"supporting evidence {domain} metrics are required")
     raw = _mapping(value, field_name=f"{domain} metrics")
     if domain in {"relationships", "joins"}:
-        return RelationshipEvidenceMetrics.from_mapping(raw, domain=domain)
+        full_fields = {
+            "non_null_child_rows",
+            "matched_child_rows",
+            "orphan_child_rows",
+            "distinct_child_keys",
+            "matched_distinct_child_keys",
+            "parent_uniqueness_ratio",
+            "child_null_rate",
+            "child_row_coverage",
+            "child_value_coverage",
+            "orphan_rate",
+            "parent_reference_rate",
+            "cardinality",
+        }
+        if full_fields.issubset(raw):
+            return RelationshipEvidenceMetrics.from_mapping(raw, domain=domain)
+        return RelationshipCoverageEvidenceMetrics.from_mapping(raw, domain=domain)
     if domain == "profile":
         return ProfileEvidenceMetrics.from_mapping(raw)
     if domain == "distribution":
@@ -765,6 +880,78 @@ class QualityEvidenceReceipt:
             "schema_version": self.schema_version,
             "metrics": metrics.to_dict(),
         }
+
+
+@dataclass(frozen=True, slots=True)
+class PriorEvidenceArtifacts:
+    """Bounded SDA 01-13 artifacts that feed one quality report.
+
+    These are artifact results, not source tables.  The adapter methods below
+    extract only their aggregate receipts and never place source rows in the
+    report.  Keeping this bundle explicit prevents a caller from accidentally
+    treating an arbitrary JSON object as quality evidence.
+    """
+
+    table_profile: Any | None = None
+    pattern_result: Any | None = None
+    relationship_metrics: Any | None = None
+    join_metrics: Any | None = None
+    topology_result: Any | None = None
+    noise_result: Any | None = None
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> PriorEvidenceArtifacts:
+        allowed = (
+            "table_profile",
+            "pattern_result",
+            "relationship_metrics",
+            "join_metrics",
+            "topology_result",
+            "noise_result",
+        )
+        unknown = sorted(set(value) - set(allowed))
+        if unknown:
+            raise QualityEvidenceError(
+                f"supporting evidence artifact bundle contains unsupported fields: {unknown}"
+            )
+        return cls(
+            table_profile=value.get("table_profile"),
+            pattern_result=value.get("pattern_result"),
+            relationship_metrics=value.get("relationship_metrics"),
+            join_metrics=value.get("join_metrics"),
+            topology_result=value.get("topology_result"),
+            noise_result=value.get("noise_result"),
+        )
+
+    @property
+    def is_empty(self) -> bool:
+        return all(
+            value is None
+            for value in (
+                self.table_profile,
+                self.pattern_result,
+                self.relationship_metrics,
+                self.join_metrics,
+                self.topology_result,
+                self.noise_result,
+            )
+        )
+
+    def to_receipts(self) -> tuple[QualityEvidenceReceipt, ...]:
+        receipts: list[QualityEvidenceReceipt] = []
+        if self.table_profile is not None:
+            receipts.extend(receipts_from_table_profile(self.table_profile))
+        if self.pattern_result is not None:
+            receipts.append(receipt_from_pattern_result(self.pattern_result))
+        if self.relationship_metrics is not None:
+            receipts.extend(receipts_from_relationship_metrics(self.relationship_metrics))
+        if self.join_metrics is not None:
+            receipts.extend(receipts_from_join_metrics(self.join_metrics))
+        if self.topology_result is not None:
+            receipts.append(receipt_from_topology_result(self.topology_result))
+        if self.noise_result is not None:
+            receipts.append(receipt_from_noise_result(self.noise_result))
+        return tuple(receipts)
 
 
 def _receipt_metrics(raw: Mapping[str, Any]) -> Any:
@@ -897,9 +1084,27 @@ class QualityEvidenceSummary(Mapping[str, Any]):
 
 
 def compose_supporting_evidence(
-    receipts: Sequence[Mapping[str, Any] | QualityEvidenceReceipt] | None,
+    receipts: Sequence[Mapping[str, Any] | QualityEvidenceReceipt] | None = None,
+    *,
+    artifacts: PriorEvidenceArtifacts | Mapping[str, Any] | None = None,
 ) -> QualityEvidenceSummary:
-    """Return a deterministic typed summary without copying source rows."""
+    """Return a deterministic typed summary without copying source rows.
+
+    Callers may provide either already-normalized receipts or the explicit
+    prior-artifact bundle.  Supplying both is rejected so the report cannot
+    silently omit or duplicate evidence.
+    """
+    if artifacts is not None:
+        if receipts:
+            raise QualityEvidenceError(
+                "provide supporting receipts or prior artifacts, not both"
+            )
+        bundle = (
+            PriorEvidenceArtifacts.from_mapping(artifacts)
+            if isinstance(artifacts, Mapping)
+            else artifacts
+        )
+        receipts = bundle.to_receipts()
     return QualityEvidenceSummary(normalize_receipts(receipts))
 
 
@@ -946,19 +1151,34 @@ def receipts_from_table_profile(
         raise QualityEvidenceError("table profile skipped_columns must be a sequence")
     column_count = _count(data.get("column_count"), field_name="column_count")
     profiled_count = _count(data.get("profiled_column_count"), field_name="profiled_column_count")
+    if len(column_data) != profiled_count:
+        raise QualityEvidenceError(
+            "table profile column_profiles must match profiled_column_count"
+        )
     warning_count = _profile_warnings(data)
-    row_count = _count(_metric_value(data.get("source_row_count")), field_name="row_count")
+    source_row_count = _required_metric(data, ("source_row_count",), domain="profile")
+    row_count_value = _metric_value(source_row_count)
+    row_count = None if row_count_value is None else _count(row_count_value, field_name="row_count")
+    row_count_available = row_count is not None and not (
+        isinstance(source_row_count, Mapping)
+        and source_row_count.get("method") == "unavailable"
+    )
+    if not row_count_available:
+        row_count = None
+        warning_count += 1
     profile_metrics = ProfileEvidenceMetrics(
         row_count=row_count,
         column_count=column_count,
         profiled_column_count=profiled_count,
         skipped_column_count=len(skipped),
         warning_count=warning_count,
+        row_count_available=row_count_available,
     )
     distribution_metrics_count = 0
     outlier_findings = 0
     unavailable_metrics = 0
     columns_with_nulls = 0
+    unavailable_null_rates = 0
     max_null_rate = 0.0
     for column in column_data:
         metrics = column.get("metrics", {})
@@ -972,7 +1192,14 @@ def receipts_from_table_profile(
         for metric in metrics.values():
             if isinstance(metric, Mapping) and metric.get("method") == "unavailable":
                 unavailable_metrics += 1
-        null_rate = _metric_value(column.get("null_rate", {"value": 0.0}))
+        null_rate_evidence = column.get("null_rate", {"value": 0.0})
+        null_rate = _metric_value(null_rate_evidence)
+        if null_rate is None or (
+            isinstance(null_rate_evidence, Mapping)
+            and null_rate_evidence.get("method") == "unavailable"
+        ):
+            unavailable_null_rates += 1
+            continue
         rate = _ratio(null_rate, field_name="null_rate")
         max_null_rate = max(max_null_rate, rate)
         columns_with_nulls += rate > 0.0
@@ -986,6 +1213,7 @@ def receipts_from_table_profile(
         columns_evaluated=profiled_count,
         columns_with_nulls=columns_with_nulls,
         max_null_rate=max_null_rate,
+        unavailable_metrics=unavailable_null_rates,
     )
     profile_status = "WARN" if warning_count else "PASS"
     base = fingerprint({"profile_id": profile_id, "source": table, "profile": profile_metrics.to_dict()})
@@ -1012,7 +1240,7 @@ def receipts_from_table_profile(
         QualityEvidenceReceipt(
             "nulls",
             f"{profile_id}:nulls",
-            "WARN" if columns_with_nulls else "PASS",
+            "WARN" if columns_with_nulls or unavailable_null_rates else "PASS",
             fingerprint({"profile_id": profile_id, "nulls": null_metrics.to_dict()}),
             table,
             summary="profile-derived null-rate metrics",
@@ -1047,7 +1275,15 @@ def receipt_from_pattern_result(
             receipt_data.get("patterns_insufficient", 0), field_name="insufficient"
         ),
     )
-    status = "FAIL" if metrics.conflicts_found else "WARN" if metrics.review_required else "PASS"
+    warnings = data.get("warnings", ())
+    has_warnings = isinstance(warnings, Sequence) and not isinstance(warnings, str) and bool(warnings)
+    status = (
+        "FAIL"
+        if metrics.conflicts_found
+        else "WARN"
+        if metrics.review_required or metrics.rejected or metrics.insufficient or has_warnings
+        else "PASS"
+    )
     return QualityEvidenceReceipt(
         "business_rules",
         _text(resolved_id, field_name="receipt_id"),
@@ -1080,10 +1316,13 @@ def receipt_from_join_metrics(
     data = _object_mapping(metrics, field_name="join metrics")
     known = {
         "non_null_child_rows",
+        "populated_child_rows",
         "matched_child_rows",
         "orphan_child_rows",
+        "orphan_rows",
         "distinct_child_keys",
         "matched_distinct_child_keys",
+        "nullable_child_rows",
         "parent_uniqueness_ratio",
         "child_null_rate",
         "child_row_coverage",
@@ -1099,10 +1338,51 @@ def receipt_from_join_metrics(
         "zero_child_parent_rate",
     }
     canonical = {key: data[key] for key in known if key in data}
+    fanout = data.get("children_per_parent")
+    if isinstance(fanout, Mapping):
+        fanout_aliases = {
+            "fanout_mean": "mean",
+            "fanout_median": "median",
+            "fanout_p95": "p95",
+            "fanout_max": "max",
+            "parents_with_no_children": "parents_with_no_children",
+            "zero_child_parent_rate": "zero_child_parent_rate",
+        }
+        for target, name in fanout_aliases.items():
+            if target not in canonical and name in fanout:
+                canonical[target] = fanout[name]
     warnings = data.get("warnings", ())
-    canonical["warning_count"] = len(warnings) if isinstance(warnings, Sequence) else 0
-    typed = RelationshipEvidenceMetrics.from_mapping(canonical, domain=canonical_domain)
-    resolved_status = status or ("WARN" if typed.orphan_child_rows or typed.warning_count else "PASS")
+    canonical["warning_count"] = data.get(
+        "warning_count",
+        len(warnings) if isinstance(warnings, Sequence) and not isinstance(warnings, str) else 0,
+    )
+    full_fields = {
+        "non_null_child_rows",
+        "matched_child_rows",
+        "orphan_child_rows",
+        "distinct_child_keys",
+        "matched_distinct_child_keys",
+        "parent_uniqueness_ratio",
+        "child_null_rate",
+        "child_row_coverage",
+        "child_value_coverage",
+        "orphan_rate",
+        "parent_reference_rate",
+        "cardinality",
+    }
+    parse_data = (
+        {key: value for key, value in canonical.items() if key not in {
+            "populated_child_rows", "orphan_rows", "nullable_child_rows"
+        }}
+        if full_fields.issubset(canonical)
+        else canonical
+    )
+    typed = _parse_metrics(canonical_domain, parse_data)
+    resolved_status = status or (
+        "WARN"
+        if getattr(typed, "orphan_child_rows", 0) or getattr(typed, "warning_count", 0)
+        else "PASS"
+    )
     return QualityEvidenceReceipt(
         canonical_domain,
         receipt_id,
@@ -1134,6 +1414,123 @@ def receipt_from_relationship_metrics(
     )
 
 
+def receipts_from_relationship_metrics(
+    metrics: Any,
+    *,
+    source: str | None = None,
+    receipt_prefix: str = "relationship",
+    hard_gate: bool = False,
+) -> tuple[QualityEvidenceReceipt, ...]:
+    """Convert one or many relationship artifact aggregates to receipts.
+
+    SDA 11 manifests may carry a mapping keyed by relationship name, while
+    SDA 06 and Spark join measurement return one aggregate.  Both shapes are
+    accepted, but every item still crosses the same typed adapter.
+    """
+    data = _object_mapping(metrics, field_name="relationship metrics")
+    nested = data.get("relationship_metrics")
+    collection = nested if isinstance(nested, Mapping) else None
+    direct_fields = {
+        "non_null_child_rows",
+        "populated_child_rows",
+        "matched_child_rows",
+        "orphan_child_rows",
+        "orphan_rows",
+        "parent_uniqueness_ratio",
+        "child_null_rate",
+        "child_row_coverage",
+        "child_value_coverage",
+        "orphan_rate",
+        "parent_reference_rate",
+        "cardinality",
+    }
+    if collection is None and not direct_fields.intersection(data):
+        if data and all(isinstance(value, Mapping) for value in data.values()):
+            collection = data
+        elif not data:
+            return ()
+    if collection is None:
+        resolved_source = source or str(data.get("output_namespace") or "sda.relationships")
+        return (
+            receipt_from_relationship_metrics(
+                data,
+                source=resolved_source,
+                hard_gate=hard_gate,
+            ),
+        )
+    resolved_source = source or str(data.get("output_namespace") or "sda.relationships")
+    receipts: list[QualityEvidenceReceipt] = []
+    for name, item in sorted(collection.items(), key=lambda pair: str(pair[0])):
+        if not isinstance(item, Mapping):
+            raise QualityEvidenceError(
+                f"relationship metrics for {name!r} must be an object"
+            )
+        receipts.append(
+            receipt_from_relationship_metrics(
+                item,
+                source=resolved_source,
+                receipt_id=f"{receipt_prefix}:{name}",
+                hard_gate=hard_gate,
+            )
+        )
+    return tuple(receipts)
+
+
+def receipts_from_join_metrics(
+    metrics: Any,
+    *,
+    source: str | None = None,
+    receipt_prefix: str = "join",
+    hard_gate: bool = False,
+) -> tuple[QualityEvidenceReceipt, ...]:
+    """Convert one or many join aggregates to typed ``joins`` receipts."""
+    data = _object_mapping(metrics, field_name="join metrics")
+    nested = data.get("join_metrics")
+    collection = nested if isinstance(nested, Mapping) else None
+    direct_fields = {
+        "non_null_child_rows",
+        "populated_child_rows",
+        "matched_child_rows",
+        "orphan_child_rows",
+        "orphan_rows",
+        "parent_uniqueness_ratio",
+        "child_null_rate",
+        "child_row_coverage",
+        "child_value_coverage",
+        "orphan_rate",
+        "parent_reference_rate",
+        "cardinality",
+    }
+    if collection is None and not direct_fields.intersection(data):
+        if data and all(isinstance(value, Mapping) for value in data.values()):
+            collection = data
+        elif not data:
+            return ()
+    if collection is None:
+        resolved_source = source or "sda.relationships"
+        return (
+            receipt_from_join_metrics(
+                data,
+                source=resolved_source,
+                hard_gate=hard_gate,
+            ),
+        )
+    resolved_source = source or "sda.relationships"
+    receipts: list[QualityEvidenceReceipt] = []
+    for name, item in sorted(collection.items(), key=lambda pair: str(pair[0])):
+        if not isinstance(item, Mapping):
+            raise QualityEvidenceError(f"join metrics for {name!r} must be an object")
+        receipts.append(
+            receipt_from_join_metrics(
+                item,
+                source=resolved_source,
+                receipt_id=f"{receipt_prefix}:{name}",
+                hard_gate=hard_gate,
+            )
+        )
+    return tuple(receipts)
+
+
 def receipt_from_topology_result(
     result: Any,
     *,
@@ -1152,13 +1549,51 @@ def receipt_from_topology_result(
         "unknown_endpoints",
         "self_loops",
     }
+    nested_metrics = data.get("metrics")
+    metrics_data = dict(nested_metrics) if isinstance(nested_metrics, Mapping) else {}
+    metrics_data.update({key: data[key] for key in metric_fields if key in data})
+    nodes = data.get("nodes")
+    edges = data.get("edges")
+    if isinstance(nodes, Sequence) and not isinstance(nodes, str):
+        node_ids = [
+            str(_object_mapping(node, field_name="topology node").get("node_id", ""))
+            for node in nodes
+        ]
+        metrics_data.setdefault("node_count", len(node_ids))
+        metrics_data.setdefault("duplicate_nodes", len(node_ids) - len(set(node_ids)))
+    if isinstance(edges, Sequence) and not isinstance(edges, str):
+        edge_pairs = [
+            (
+                str(_object_mapping(edge, field_name="topology edge").get("source", "")),
+                str(_object_mapping(edge, field_name="topology edge").get("target", "")),
+            )
+            for edge in edges
+        ]
+        node_id_set = {
+            str(_object_mapping(node, field_name="topology node").get("node_id", ""))
+            for node in nodes
+        } if isinstance(nodes, Sequence) and not isinstance(nodes, str) else set()
+        metrics_data.setdefault("edge_count", len(edge_pairs))
+        metrics_data.setdefault("duplicate_edges", len(edge_pairs) - len(set(edge_pairs)))
+        metrics_data.setdefault(
+            "unknown_endpoints",
+            sum(
+                source not in node_id_set or target not in node_id_set
+                for source, target in edge_pairs
+            ),
+        )
+        metrics_data.setdefault(
+            "self_loops", sum(source == target for source, target in edge_pairs)
+        )
     typed = TopologyEvidenceMetrics.from_mapping(
-        {key: value for key, value in data.items() if key in metric_fields}
+        {key: value for key, value in metrics_data.items() if key in metric_fields}
     )
     status = "FAIL" if any(
         getattr(typed, name) > 0
         for name in ("duplicate_nodes", "duplicate_edges", "orphan_edges", "self_loops")
     ) else "PASS"
+    if data.get("status") in _STATUSES and data["status"] != "PASS":
+        status = str(data["status"])
     return QualityEvidenceReceipt(
         "topology",
         receipt_id,
@@ -1180,6 +1615,40 @@ def receipt_from_noise_result(
 ) -> QualityEvidenceReceipt:
     """Convert the compact SDA 13 noise result to a typed receipt."""
     data = _object_mapping(result, field_name="noise result")
+    if hasattr(result, "rows"):
+        rows = result.rows
+        mutations = getattr(result, "mutations", ())
+        data.setdefault("result_rows", len(rows))
+        data.setdefault("applied_defects", len(mutations))
+        data.setdefault("mutation_count", len(mutations))
+        data.setdefault("requested_defects", len(mutations))
+        defect_types = {
+            getattr(mutation, "defect_type", "") for mutation in mutations
+        }
+        result_rows = len(rows)
+        applied = len(mutations)
+        if "duplicate_stream_event" in defect_types:
+            data.setdefault("clean_rows", result_rows - applied)
+        elif "missing_stream_event" in defect_types:
+            data.setdefault("clean_rows", result_rows + applied)
+        else:
+            data.setdefault("clean_rows", result_rows)
+    elif "clean_rows" not in data and "result_rows" in data:
+        ledger = data.get("truth_ledger", ())
+        defect_types = {
+            item.get("defect_type")
+            for item in ledger
+            if isinstance(item, Mapping)
+        }
+        applied = data.get("applied_defects", data.get("mutation_count", 0))
+        data.setdefault("applied_defects", applied)
+        data.setdefault("requested_defects", applied)
+        if "duplicate_stream_event" in defect_types:
+            data["clean_rows"] = data["result_rows"] - applied
+        elif "missing_stream_event" in defect_types:
+            data["clean_rows"] = data["result_rows"] + applied
+        else:
+            data["clean_rows"] = data["result_rows"]
     metric_fields = {
         "clean_rows",
         "baseline_rows",

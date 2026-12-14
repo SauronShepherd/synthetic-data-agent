@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from sda.quality import QualityError, evaluate_quality
+from sda.quality_evidence import PriorEvidenceArtifacts
 
 
 def test_quality_report_separates_hard_gates_from_score() -> None:
@@ -83,3 +84,58 @@ def test_quality_keeps_soft_supporting_warnings_out_of_technical_disposition() -
     supporting = next(check for check in report.checks if check.check_id == "supporting_evidence")
     assert supporting.status == "WARN"
     assert supporting.hard_gate is False
+
+
+def test_quality_report_contains_typed_receipts_from_prior_artifacts() -> None:
+    report = evaluate_quality(
+        ({"id": "a", "value": 1},),
+        expected_count=1,
+        required_columns=("id", "value"),
+        unique_key="id",
+        intended_use="qa",
+        supporting_artifacts=PriorEvidenceArtifacts(
+            pattern_result={
+                "receipt": {
+                    "rules_evaluated": 1,
+                    "conflicts_found": 0,
+                    "patterns_emitted": 0,
+                },
+                "artifact_ref": {
+                    "artifact_id": "patterns-1",
+                    "primary_location": "workspace.sda_integration.patterns",
+                    "content_checksum": "patterns-fp",
+                },
+            }
+        ),
+    )
+
+    assert report.supporting_evidence.receipt_count == 1
+    assert report.supporting_evidence.receipts[0].domain == "business_rules"
+    assert any(check.check_id.startswith("evidence:business_rules:") for check in report.checks)
+    assert report.to_dict()["supporting_evidence"]["receipts"]
+
+
+def test_quality_rejects_mixing_receipts_and_prior_artifacts() -> None:
+    with pytest.raises(QualityError, match="provide supporting receipts or prior artifacts"):
+        evaluate_quality(
+            ({"id": "a"},),
+            expected_count=1,
+            required_columns=("id",),
+            unique_key="id",
+            intended_use="qa",
+            supporting_receipts=(
+                {
+                    "domain": "business_rules",
+                    "receipt_id": "rules-1",
+                    "status": "PASS",
+                    "fingerprint": "fp-1",
+                    "source": "workspace.sda_integration.patterns",
+                    "metrics": {
+                        "rules_evaluated": 1,
+                        "conflicts_found": 0,
+                        "patterns_emitted": 0,
+                    },
+                },
+            ),
+            supporting_artifacts=PriorEvidenceArtifacts(),
+        )
