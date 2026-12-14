@@ -606,17 +606,34 @@ def validate_quality_spark(
                 .count()
             )
 
-    if has_record_id and has_email and "record_id" in left.columns:
+    compared_columns: tuple[str, ...] = ()
+    if has_record_id and "record_id" in left.columns:
+        compared_columns = tuple(
+            column
+            for column in left.columns
+            if column != "record_id" and column in right.columns
+        )
         baseline_values = left.select(
-            F.col("record_id").alias("__sda_key"),
-            F.col("email").alias("__sda_baseline_email"),
+            _column(F, "record_id").alias("__sda_key"),
+            *[
+                _column(F, column).alias(f"__sda_baseline_{index}")
+                for index, column in enumerate(compared_columns)
+            ],
         )
         candidate_values = right.select(
-            F.col("record_id").alias("__sda_key"),
-            F.col("email").alias("__sda_candidate_email"),
+            _column(F, "record_id").alias("__sda_key"),
+            *[
+                _column(F, column).alias(f"__sda_candidate_{index}")
+                for index, column in enumerate(compared_columns)
+            ],
         )
+        changed_condition = F.lit(False)
+        for index in range(len(compared_columns)):
+            changed_condition = changed_condition | ~F.col(
+                f"__sda_baseline_{index}"
+            ).eqNullSafe(F.col(f"__sda_candidate_{index}"))
         changed = baseline_values.join(candidate_values, "__sda_key", "inner").where(
-            ~F.col("__sda_baseline_email").eqNullSafe(F.col("__sda_candidate_email"))
+            changed_condition
         )
         candidate_changed_rows = changed.count()
         if ledger_frame is not None:
@@ -635,6 +652,11 @@ def validate_quality_spark(
         and candidate_defects == resolved_expected_defects
         and expected_without_ledger_supported
     )
+    expected_defect_missing_columns = [
+        column for column, present in (("record_id", has_record_id),) if not present
+    ]
+    if ledger is None and resolved_defect_type in {None, "malformed_value"} and not has_email:
+        expected_defect_missing_columns.append("email")
 
     checks: list[dict[str, Any]] = [
         {
@@ -693,14 +715,8 @@ def validate_quality_spark(
             "candidate_markers": malformed,
             "expected": resolved_expected_defects,
             "expected_defect_type": resolved_defect_type,
-            "missing_columns": sorted(
-                column
-                for column, present in (
-                    ("record_id", has_record_id),
-                    ("email", has_email),
-                )
-                if not present
-            ),
+            "compared_columns": list(compared_columns),
+            "missing_columns": sorted(expected_defect_missing_columns),
             "ledger_required_for_type": not expected_without_ledger_supported,
             "hard_gate": True,
         },
@@ -718,7 +734,6 @@ def validate_quality_spark(
                 "missing_candidate_key": not has_record_id,
                 "status": "PASS"
                 if has_record_id
-                and has_email
                 and candidate_changed_rows is not None
                 and changed_rows_in_ledger == ledger_count
                 and not any(

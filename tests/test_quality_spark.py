@@ -44,6 +44,8 @@ def test_quality_spark_tracks_baseline_expectations() -> None:
     assert "supporting_evidence" in source
     assert '"quality_report"' in source
     assert "_quality_report_from_spark_checks" in source
+    assert '"compared_columns"' in source
+    assert "__sda_baseline_email" not in source
 
 
 def test_quality_spark_records_missing_candidate_columns_before_column_expressions() -> None:
