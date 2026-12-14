@@ -27,6 +27,8 @@ class QualityCheck:
             raise QualityError("quality check identity and status are required")
         if not self.message.strip():
             raise QualityError("quality check message is required")
+        if not isinstance(self.hard_gate, bool):
+            raise QualityError("quality check hard_gate must be boolean")
 
     def to_dict(self) -> dict[str, Any]:
         return {

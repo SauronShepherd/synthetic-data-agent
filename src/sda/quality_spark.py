@@ -42,6 +42,11 @@ def validate_quality_spark(
     candidate = _name(candidate_table)
     report = _name(report_table)
     ledger = _name(truth_ledger_table) if truth_ledger_table else None
+    input_tables = {baseline.full_name.casefold(), candidate.full_name.casefold()}
+    if ledger is not None:
+        input_tables.add(ledger.full_name.casefold())
+    if report.full_name.casefold() in input_tables:
+        raise QualitySparkError("quality report table must be separate from every input table")
     if (
         expected_count < 0
         or expected_defects < 0
@@ -62,9 +67,17 @@ def validate_quality_spark(
     required = {"record_id", "email", "status", "event_at"}
     baseline_missing = sorted(required - set(left.columns))
     missing = sorted(required - set(right.columns))
-    null_keys = right.where(F.col("record_id").isNull()).limit(1).count()
-    duplicate_keys = right.groupBy("record_id").count().where(F.col("count") > 1).limit(1).count()
-    malformed = right.where(F.col("email").rlike(r"__MALFORMED$")).count()
+    has_record_id = "record_id" in right.columns
+    has_email = "email" in right.columns
+    null_keys = (
+        right.where(F.col("record_id").isNull()).limit(1).count() if has_record_id else None
+    )
+    duplicate_keys = (
+        right.groupBy("record_id").count().where(F.col("count") > 1).limit(1).count()
+        if has_record_id
+        else None
+    )
+    malformed = right.where(F.col("email").rlike(r"__MALFORMED$")).count() if has_email else None
     ledger_count = ledger_type_mismatch = ledger_missing_rows = ledger_duplicate_rows = None
     if ledger is not None:
         ledger_frame = spark.table(ledger.quoted)
@@ -78,12 +91,13 @@ def validate_quality_spark(
         ledger_duplicate_rows = (
             ledger_frame.groupBy("record_id").count().where(F.col("count") > 1).limit(1).count()
         )
-        ledger_missing_rows = (
-            ledger_frame.select("record_id")
-            .join(right.select("record_id").distinct(), "record_id", "left_anti")
-            .limit(1)
-            .count()
-        )
+        if has_record_id:
+            ledger_missing_rows = (
+                ledger_frame.select("record_id")
+                .join(right.select("record_id").distinct(), "record_id", "left_anti")
+                .limit(1)
+                .count()
+            )
         if expected_defect_type:
             ledger_type_mismatch = (
                 ledger_frame.where(
@@ -145,13 +159,18 @@ def validate_quality_spark(
             "check_id": "expected_defects",
             "status": (
                 "PASS"
-                if actual_defects == expected_defects
+                if actual_defects is not None
+                and candidate_defects is not None
+                and actual_defects == expected_defects
                 and (ledger is None or candidate_defects == expected_defects)
                 else "FAIL"
             ),
             "actual": actual_defects,
             "candidate_markers": candidate_defects,
             "expected": expected_defects,
+            "missing_columns": sorted(
+                column for column, present in (("email", has_email),) if not present
+            ),
             "hard_gate": True,
         },
     ]
@@ -164,8 +183,10 @@ def validate_quality_spark(
                 "type_mismatch_rows": ledger_type_mismatch,
                 "missing_candidate_rows": ledger_missing_rows,
                 "duplicate_ledger_rows": ledger_duplicate_rows,
+                "missing_candidate_key": not has_record_id,
                 "status": "PASS"
-                if not any(
+                if has_record_id
+                and not any(
                     value
                     for value in (
                         ledger_type_mismatch,

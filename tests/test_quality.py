@@ -35,6 +35,13 @@ def test_quality_rejects_invalid_expectation() -> None:
         )
 
 
+def test_quality_check_rejects_non_boolean_hard_gate() -> None:
+    from sda.quality import QualityCheck
+
+    with pytest.raises(QualityError, match="hard_gate"):
+        QualityCheck("check", "PASS", "valid check", {}, hard_gate="false")  # type: ignore[arg-type]
+
+
 def test_quality_fails_when_a_required_column_is_missing_from_one_row() -> None:
     report = evaluate_quality(
         ({"id": "a", "value": 1}, {"id": "b"}),

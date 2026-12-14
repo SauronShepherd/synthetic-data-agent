@@ -53,6 +53,11 @@ def validate_privacy_spark(
     candidate = _name(candidate_table)
     report = _name(report_table)
     reference = _name(reference_table) if reference_table else None
+    input_tables = {candidate.full_name.casefold()}
+    if reference is not None:
+        input_tables.add(reference.full_name.casefold())
+    if report.full_name.casefold() in input_tables:
+        raise PrivacySparkError("privacy report table must be separate from every input table")
     direct = _columns(direct_identifier_columns)
     approved = set(_columns(approved_columns))
     quasi = _columns(quasi_identifier_columns)
