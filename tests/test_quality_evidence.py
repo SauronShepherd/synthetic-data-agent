@@ -313,6 +313,29 @@ def test_prior_artifact_bundle_materializes_typed_receipts() -> None:
     assert summary.receipts[0].to_dict()["metrics"]
 
 
+def test_sda11_fanout_manifest_metrics_are_typed_relationship_receipts() -> None:
+    summary = compose_supporting_evidence(
+        artifacts=PriorEvidenceArtifacts(
+            relationship_metrics={
+                "orders->customers": {
+                    "mode": "exact-total",
+                    "initial_total": 10,
+                    "final_total": 10,
+                    "adjustments": 0,
+                    "zero_child_parents": 1,
+                    "max_children": 3,
+                    "parent_count": 5,
+                }
+            }
+        )
+    )
+
+    receipt = summary.receipts[0]
+    assert receipt.domain == "relationships"
+    assert receipt.status == "PASS"
+    assert receipt.to_dict()["metrics"]["mode"] == "exact-total"
+
+
 def test_noise_result_adapter_preserves_row_changing_stream_accounting() -> None:
     from sda.noise import NoisePlan, apply_noise
     from sda.quality_evidence import receipt_from_noise_result

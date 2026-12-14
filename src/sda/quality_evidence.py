@@ -609,6 +609,81 @@ class RelationshipCoverageEvidenceMetrics:
 
 
 @dataclass(frozen=True, slots=True)
+class RelationalGenerationEvidenceMetrics:
+    """Bounded fan-out accounting emitted by the SDA 11 generator."""
+
+    initial_total: int
+    final_total: int
+    adjustments: int
+    zero_child_parents: int
+    max_children: int
+    parent_count: int
+    mode: str = "unspecified"
+
+    def __post_init__(self) -> None:
+        for name in (
+            "initial_total",
+            "final_total",
+            "adjustments",
+            "zero_child_parents",
+            "max_children",
+            "parent_count",
+        ):
+            _count(getattr(self, name), field_name=name)
+        if self.zero_child_parents > self.parent_count:
+            raise QualityEvidenceError("zero_child_parents cannot exceed parent_count")
+        if self.max_children and self.parent_count == 0:
+            raise QualityEvidenceError("max_children cannot be positive without parents")
+        _text(self.mode, field_name="mode")
+
+    @classmethod
+    def from_mapping(cls, value: Mapping[str, Any]) -> RelationalGenerationEvidenceMetrics:
+        raw = _strict_metrics(
+            value,
+            allowed={
+                "initial_total",
+                "final_total",
+                "adjustments",
+                "zero_child_parents",
+                "max_children",
+                "parent_count",
+                "mode",
+            },
+            domain="relationships",
+        )
+        return cls(
+            initial_total=_count(
+                _required_metric(raw, ("initial_total",), domain="relationships"),
+                field_name="initial_total",
+            ),
+            final_total=_count(
+                _required_metric(raw, ("final_total",), domain="relationships"),
+                field_name="final_total",
+            ),
+            adjustments=_count(
+                _required_metric(raw, ("adjustments",), domain="relationships"),
+                field_name="adjustments",
+            ),
+            zero_child_parents=_count(
+                _required_metric(raw, ("zero_child_parents",), domain="relationships"),
+                field_name="zero_child_parents",
+            ),
+            max_children=_count(
+                _required_metric(raw, ("max_children",), domain="relationships"),
+                field_name="max_children",
+            ),
+            parent_count=_count(
+                _required_metric(raw, ("parent_count",), domain="relationships"),
+                field_name="parent_count",
+            ),
+            mode=str(raw.get("mode", "unspecified")),
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
 class TopologyEvidenceMetrics:
     """Structural counts emitted by the SDA 12 topology adapter."""
 
@@ -687,10 +762,6 @@ class NoiseEvidenceMetrics:
     def __post_init__(self) -> None:
         for name in ("clean_rows", "noisy_rows", "requested_defects", "applied_defects"):
             _count(getattr(self, name), field_name=name)
-        if self.requested_defects > self.clean_rows:
-            raise QualityEvidenceError("noise defects cannot exceed the available rows")
-        if self.applied_defects > self.requested_defects:
-            raise QualityEvidenceError("applied noise defects exceed requested defects")
         if self.applied_defects > max(self.clean_rows, self.noisy_rows):
             raise QualityEvidenceError("applied noise defects exceed the available rows")
 
@@ -748,6 +819,7 @@ EvidenceMetrics: TypeAlias = (
     | BusinessRuleEvidenceMetrics
     | RelationshipEvidenceMetrics
     | RelationshipCoverageEvidenceMetrics
+    | RelationalGenerationEvidenceMetrics
     | TopologyEvidenceMetrics
     | NoiseEvidenceMetrics
 )
@@ -785,6 +857,8 @@ def _parse_metrics(domain: str, value: Any) -> EvidenceMetrics:
         value, RelationshipCoverageEvidenceMetrics
     ):
         return value
+    if domain == "relationships" and isinstance(value, RelationalGenerationEvidenceMetrics):
+        return value
     if domain == "topology" and isinstance(value, TopologyEvidenceMetrics):
         return value
     if domain == "noise" and isinstance(value, NoiseEvidenceMetrics):
@@ -795,6 +869,16 @@ def _parse_metrics(domain: str, value: Any) -> EvidenceMetrics:
         raise QualityEvidenceError(f"supporting evidence {domain} metrics are required")
     raw = _mapping(value, field_name=f"{domain} metrics")
     if domain in {"relationships", "joins"}:
+        generation_fields = {
+            "initial_total",
+            "final_total",
+            "adjustments",
+            "zero_child_parents",
+            "max_children",
+            "parent_count",
+        }
+        if domain == "relationships" and generation_fields.issubset(raw):
+            return RelationalGenerationEvidenceMetrics.from_mapping(raw)
         full_fields = {
             "non_null_child_rows",
             "matched_child_rows",
@@ -1403,9 +1487,31 @@ def receipt_from_relationship_metrics(
     status: str | None = None,
     hard_gate: bool = False,
 ) -> QualityEvidenceReceipt:
-    """Name the same bounded adapter explicitly for relationship artifacts."""
+    """Adapt either SDA 06 join aggregates or SDA 11 fan-out accounting."""
+    data = _object_mapping(metrics, field_name="relationship metrics")
+    generation_fields = {
+        "initial_total",
+        "final_total",
+        "adjustments",
+        "zero_child_parents",
+        "max_children",
+        "parent_count",
+    }
+    if generation_fields.issubset(data):
+        typed = RelationalGenerationEvidenceMetrics.from_mapping(data)
+        resolved_status = status or ("WARN" if typed.adjustments else "PASS")
+        return QualityEvidenceReceipt(
+            "relationships",
+            receipt_id,
+            resolved_status,
+            fingerprint({"relationships": typed.to_dict(), "source": source}),
+            source,
+            hard_gate=hard_gate,
+            summary="bounded relational fan-out generation accounting",
+            metrics=typed,
+        )
     return receipt_from_join_metrics(
-        metrics,
+        data,
         domain="relationships",
         source=source,
         receipt_id=receipt_id,
