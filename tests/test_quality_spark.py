@@ -24,3 +24,5 @@ def test_quality_spark_tracks_baseline_expectations() -> None:
     source = Path("src/sda/quality_spark.py").read_text(encoding="utf-8")
     assert "expected_baseline_count" in source
     assert '"baseline_schema"' in source
+    assert "supporting_receipts" in source
+    assert "supporting_evidence" in source

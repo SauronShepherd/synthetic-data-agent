@@ -26,7 +26,18 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--expected-defects", default=4, type=int)
     parser.add_argument("--expected-defect-type", default="")
     parser.add_argument("--intended-use", default="qa")
+    parser.add_argument("--supporting-receipts-json", default="[]")
     return parser.parse_args()
+
+
+def _supporting_receipts(raw: str) -> list[dict[str, object]]:
+    try:
+        value = json.loads(raw or "[]")
+    except json.JSONDecodeError as exc:
+        raise SystemExit("supporting receipts must be a JSON object list") from exc
+    if not isinstance(value, list) or any(not isinstance(item, dict) for item in value):
+        raise SystemExit("supporting receipts must be a JSON object list")
+    return value
 
 
 def main() -> None:
@@ -48,6 +59,7 @@ def main() -> None:
             truth_ledger_table=args.truth_ledger_table or None,
             expected_defect_type=args.expected_defect_type or None,
             intended_use=args.intended_use,
+            supporting_receipts=_supporting_receipts(args.supporting_receipts_json),
         )
     except QualitySparkError as exc:
         raise SystemExit(str(exc)) from exc

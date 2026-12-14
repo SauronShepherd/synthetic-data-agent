@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from sda.artifacts.fingerprint import fingerprint
+from sda.quality_evidence import QualityEvidenceError, compose_supporting_evidence
 from sda.runtime.identifiers import QualifiedName
 
 
@@ -33,14 +35,17 @@ def validate_quality_spark(
     truth_ledger_table: str | None = None,
     expected_defect_type: str | None = None,
     intended_use: str = "qa",
+    supporting_receipts: Sequence[Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Run hard structural gates and a compact defect-evidence check."""
+    """Run structural gates and compose bounded receipts from SDA 01-13."""
     baseline = _name(baseline_table)
     candidate = _name(candidate_table)
     report = _name(report_table)
     ledger = _name(truth_ledger_table) if truth_ledger_table else None
-    if expected_count < 0 or expected_defects < 0 or (
-        expected_baseline_count is not None and expected_baseline_count < 0
+    if (
+        expected_count < 0
+        or expected_defects < 0
+        or (expected_baseline_count is not None and expected_baseline_count < 0)
     ):
         raise QualitySparkError("quality expectations must not be negative")
     if not spark.catalog.tableExists(baseline.full_name):
@@ -60,15 +65,39 @@ def validate_quality_spark(
     null_keys = right.where(F.col("record_id").isNull()).limit(1).count()
     duplicate_keys = right.groupBy("record_id").count().where(F.col("count") > 1).limit(1).count()
     malformed = right.where(F.col("email").rlike(r"__MALFORMED$")).count()
-    ledger_count = ledger_type_mismatch = None
+    ledger_count = ledger_type_mismatch = ledger_missing_rows = ledger_duplicate_rows = None
     if ledger is not None:
         ledger_frame = spark.table(ledger.quoted)
+        required_ledger = {"record_id", "defect_type"}
+        missing_ledger_columns = sorted(required_ledger - set(ledger_frame.columns))
+        if missing_ledger_columns:
+            raise QualitySparkError(
+                "truth ledger is missing required columns: " + ", ".join(missing_ledger_columns)
+            )
         ledger_count = ledger_frame.count()
+        ledger_duplicate_rows = (
+            ledger_frame.groupBy("record_id").count().where(F.col("count") > 1).limit(1).count()
+        )
+        ledger_missing_rows = (
+            ledger_frame.select("record_id")
+            .join(right.select("record_id").distinct(), "record_id", "left_anti")
+            .limit(1)
+            .count()
+        )
         if expected_defect_type:
             ledger_type_mismatch = (
-                ledger_frame.where(F.col("defect_type") != expected_defect_type).limit(1).count()
+                ledger_frame.where(
+                    F.col("defect_type").isNull() | (F.col("defect_type") != expected_defect_type)
+                )
+                .limit(1)
+                .count()
             )
     actual_defects = ledger_count if ledger is not None else malformed
+    candidate_defects = malformed
+    try:
+        supporting = compose_supporting_evidence(supporting_receipts)
+    except QualityEvidenceError as exc:
+        raise QualitySparkError(str(exc)) from exc
     checks = [
         {
             "check_id": "baseline_row_count",
@@ -79,53 +108,106 @@ def validate_quality_spark(
             ),
             "actual": baseline_count,
             "expected": expected_baseline_count,
+            "hard_gate": True,
         },
         {
             "check_id": "baseline_schema",
             "status": "PASS" if not baseline_missing else "FAIL",
             "missing": baseline_missing,
+            "hard_gate": True,
         },
         {
             "check_id": "row_count",
             "status": "PASS" if candidate_count == expected_count else "FAIL",
             "actual": candidate_count,
             "expected": expected_count,
+            "hard_gate": True,
         },
-        {"check_id": "schema", "status": "PASS" if not missing else "FAIL", "missing": missing},
+        {
+            "check_id": "schema",
+            "status": "PASS" if not missing else "FAIL",
+            "missing": missing,
+            "hard_gate": True,
+        },
         {
             "check_id": "key_nulls",
             "status": "PASS" if null_keys == 0 else "FAIL",
             "null_keys": null_keys,
+            "hard_gate": True,
         },
         {
             "check_id": "key_duplicates",
             "status": "PASS" if duplicate_keys == 0 else "FAIL",
             "duplicate_keys": duplicate_keys,
+            "hard_gate": True,
         },
         {
             "check_id": "expected_defects",
-            "status": "PASS" if actual_defects == expected_defects else "FAIL",
+            "status": (
+                "PASS"
+                if actual_defects == expected_defects
+                and (ledger is None or candidate_defects == expected_defects)
+                else "FAIL"
+            ),
             "actual": actual_defects,
+            "candidate_markers": candidate_defects,
             "expected": expected_defects,
+            "hard_gate": True,
         },
     ]
     if ledger is not None:
         checks.append(
             {
                 "check_id": "truth_ledger",
-                "status": "PASS" if not ledger_type_mismatch else "FAIL",
                 "rows": ledger_count,
                 "expected_defect_type": expected_defect_type,
                 "type_mismatch_rows": ledger_type_mismatch,
+                "missing_candidate_rows": ledger_missing_rows,
+                "duplicate_ledger_rows": ledger_duplicate_rows,
+                "status": "PASS"
+                if not any(
+                    value
+                    for value in (
+                        ledger_type_mismatch,
+                        ledger_missing_rows,
+                        ledger_duplicate_rows,
+                    )
+                )
+                else "FAIL",
+                "hard_gate": True,
             }
         )
-    status = "PASS" if all(check["status"] == "PASS" for check in checks) else "FAIL"
+    support_status = (
+        "FAIL"
+        if supporting["hard_failures"]
+        else "WARN"
+        if supporting["not_evaluated"] or supporting["soft_warnings"]
+        else "PASS"
+    )
+    checks.append(
+        {
+            "check_id": "supporting_evidence",
+            "status": support_status,
+            "message": "prior-series evidence receipts are recorded without a universal score",
+            "hard_gate": bool(supporting["hard_failures"]),
+            **supporting,
+        }
+    )
+    status = (
+        "FAIL"
+        if any(check["status"] == "FAIL" and check.get("hard_gate", True) for check in checks)
+        else "PASS"
+    )
     payload = {
         "run_id": run_id,
         "intended_use": intended_use,
         "technical_disposition": status,
         "baseline_rows": baseline_count,
         "candidate_rows": candidate_count,
+        "baseline_table": baseline.full_name,
+        "candidate_table": candidate.full_name,
+        "report_table": report.full_name,
+        "supporting_evidence": supporting,
         "checks": checks,
     }
     payload["report_fingerprint"] = fingerprint(payload)

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from sda.artifacts.fingerprint import fingerprint
+from sda.quality_evidence import QualityEvidenceError, compose_supporting_evidence
 
 
 class QualityError(ValueError):
@@ -51,7 +53,11 @@ class QualityReport:
             raise QualityError("quality technical disposition must be PASS or FAIL")
         if len({check.check_id for check in self.checks}) != len(self.checks):
             raise QualityError("quality check IDs must be unique")
-        expected = "FAIL" if any(check.status == "FAIL" and check.hard_gate for check in self.checks) else "PASS"
+        expected = (
+            "FAIL"
+            if any(check.status == "FAIL" and check.hard_gate for check in self.checks)
+            else "PASS"
+        )
         if self.technical_disposition != expected:
             raise QualityError("quality disposition does not match hard-gate checks")
         if self.soft_score is not None and not 0.0 <= self.soft_score <= 1.0:
@@ -79,6 +85,7 @@ def evaluate_quality(
     required_columns: tuple[str, ...],
     unique_key: str,
     intended_use: str,
+    supporting_receipts: Sequence[Mapping[str, Any]] = (),
 ) -> QualityReport:
     """Evaluate a small fixture without rescanning source or inventing rules."""
     if expected_count < 0:
@@ -93,9 +100,18 @@ def evaluate_quality(
         ),
         QualityCheck(
             "schema",
-            "PASS" if set(required_columns).issubset(columns) else "FAIL",
+            "PASS"
+            if set(required_columns).issubset(columns)
+            and all(set(required_columns).issubset(row) for row in rows)
+            else "FAIL",
             "required columns are present",
-            {"required": required_columns, "missing": sorted(set(required_columns) - columns)},
+            {
+                "required": required_columns,
+                "missing": sorted(set(required_columns) - columns),
+                "rows_missing_required_columns": sum(
+                    not set(required_columns).issubset(row) for row in rows
+                ),
+            },
         ),
     ]
     values = [row.get(unique_key) for row in rows]
@@ -108,10 +124,35 @@ def evaluate_quality(
             {"rows": len(values), "distinct": len(set(values)), "nulls": values.count(None)},
         )
     )
-    score = sum(check.status == "PASS" for check in checks) / len(checks)
+    try:
+        supporting = compose_supporting_evidence(supporting_receipts)
+    except QualityEvidenceError as exc:
+        raise QualityError(str(exc)) from exc
+    support_status = (
+        "FAIL"
+        if supporting["hard_failures"]
+        else "WARN"
+        if supporting["not_evaluated"] or supporting["soft_warnings"]
+        else "PASS"
+    )
+    checks.append(
+        QualityCheck(
+            "supporting_evidence",
+            support_status,
+            "prior-series evidence receipts are recorded without a universal score",
+            supporting,
+            hard_gate=bool(supporting["hard_failures"]),
+        )
+    )
+    score_checks = [
+        check
+        for check in checks
+        if not (check.check_id == "supporting_evidence" and supporting["not_evaluated"])
+    ]
+    score = sum(check.status == "PASS" for check in score_checks) / len(score_checks)
     return QualityReport(
         tuple(checks),
         intended_use,
-        "PASS" if all(c.status == "PASS" for c in checks) else "FAIL",
+        "FAIL" if any(c.status == "FAIL" and c.hard_gate for c in checks) else "PASS",
         score,
     )

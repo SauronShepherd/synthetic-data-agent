@@ -79,27 +79,35 @@ def validate_privacy_spark(
                     "reason": "approved" if column in approved else "explicit approval required",
                 }
             )
-    for column in quasi:
-        if column not in available:
-            checks.append(
-                {"check_id": f"quasi_identifier:{column}", "status": "FAIL", "reason": "missing"}
-            )
-            continue
+    missing_quasi = sorted(set(quasi) - available)
+    if missing_quasi:
+        checks.append(
+            {
+                "check_id": "quasi_identifier",
+                "status": "FAIL",
+                "reason": "missing",
+                "missing": missing_quasi,
+            }
+        )
+    elif quasi:
+        quasi_columns = sorted(quasi)
         rare_groups = (
-            frame.groupBy(column)
+            frame.groupBy(*[F.col(column) for column in quasi_columns])
             .count()
             .where(F.col("count") < min_quasi_group_size)
             .count()
         )
         checks.append(
             {
-                "check_id": f"quasi_identifier:{column}",
+                "check_id": "quasi_identifier",
                 "status": "PASS" if rare_groups == 0 else "WARN",
+                "columns": quasi_columns,
                 "rare_groups": rare_groups,
                 "minimum_group_size": min_quasi_group_size,
             }
         )
-    row_hash = F.sha2(F.to_json(F.struct(*[F.col(column) for column in frame.columns])), 256)
+    row_columns = sorted(frame.columns)
+    row_hash = F.sha2(F.to_json(F.struct(*[F.col(column) for column in row_columns])), 256)
     hashed = frame.select(row_hash.alias("__row_hash"))
     duplicate_rows = (
         hashed.groupBy("__row_hash")
@@ -120,12 +128,23 @@ def validate_privacy_spark(
     reference_matches = 0
     if reference is not None:
         reference_frame = spark.table(reference.quoted)
-        reference_hash = reference_frame.select(
-            F.sha2(F.to_json(F.struct(*[F.col(column) for column in reference_frame.columns])), 256).alias(
-                "__row_hash"
+        reference_columns = sorted(reference_frame.columns)
+        if reference_columns != row_columns:
+            checks.append(
+                {
+                    "check_id": "reference_schema",
+                    "status": "FAIL",
+                    "candidate_columns": row_columns,
+                    "reference_columns": reference_columns,
+                }
             )
-        ).distinct()
-        reference_matches = hashed.join(reference_hash, "__row_hash", "inner").count()
+        else:
+            reference_hash = reference_frame.select(
+                F.sha2(
+                    F.to_json(F.struct(*[F.col(column) for column in reference_columns])), 256
+                ).alias("__row_hash")
+            ).distinct()
+            reference_matches = hashed.join(reference_hash, "__row_hash", "inner").count()
         checks.append(
             {
                 "check_id": "reference_matches",
