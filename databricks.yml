@@ -154,6 +154,9 @@ variables:
   sda_quality_report_table:
     description: Default isolated quality report table.
     default: ${var.catalog_name}.sda_integration.sda14_quality_reports
+  sda_noise_run_id:
+    description: Run identifier used by the controlled-noise generator defaults.
+    default: sda13-smoke
   sda_lakebase_project_id:
     description: Lakebase Autoscaling project ID for operational SDA state.
     default: sda-state-dev

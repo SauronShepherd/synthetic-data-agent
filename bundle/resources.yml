@@ -954,7 +954,7 @@ resources:
         - name: fixture
           default: sda13-smoke
         - name: run_id
-          default: sda13-smoke
+          default: ${var.sda_noise_run_id}
         - name: staging_schema
           default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: noise_id

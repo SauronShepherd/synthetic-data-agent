@@ -23,6 +23,7 @@ targets:
       sda_quality_baseline_table: workspace.sda15_integration.sda13_clean__sda14_smoke
       sda_quality_candidate_table: workspace.sda15_integration.sda13_noisy__sda14_smoke
       sda_quality_report_table: workspace.sda15_integration.sda14_quality_reports
+      sda_noise_run_id: sda14-smoke
       sda_profile_source_table: samples.wanderbricks.bookings
       sda_allow_profile_schema_create: "true"
       sda_metadata_inventory_table: workspace.sda15_profiles.metadata_inventory
