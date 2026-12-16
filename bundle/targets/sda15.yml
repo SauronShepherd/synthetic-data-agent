@@ -34,6 +34,12 @@ targets:
       sda_scope_graph_output_table: workspace.sda15_profiles.scope_graph_evidence
       sda_pattern_registry_table: workspace.sda15_profiles.pattern_registry
       sda_pattern_evidence_table: workspace.sda15_profiles.pattern_evidence
+      sda_pattern_mode: quick
+      sda_pattern_min_support_rows: "100"
+      sda_pattern_min_support_rate: "0.001"
+      sda_pattern_sample_fraction: "0.1"
+      sda_pattern_sample_seed: "1729"
+      sda_pattern_max_rows_scanned: "100000"
       sda_lakebase_project_id: sda15-state-dev
       sda_lakebase_display_name: SDA-15 durable state
       sda_lakebase_branch_id: sda15
