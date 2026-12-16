@@ -17,7 +17,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--answer-table", required=True)
     parser.add_argument("--question-id", required=True)
     parser.add_argument("--evidence-status", default="APPROVED")
-    parser.add_argument("--stale", default="false")
+    parser.add_argument("--stale", type=str.lower, choices=("true", "false"), default="false")
     return parser.parse_args()
 
 

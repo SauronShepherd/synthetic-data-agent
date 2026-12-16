@@ -38,6 +38,8 @@ def execute_semantic_query_spark(
     view = _name(view_table)
     registry = _name(registry_table)
     answer = _name(answer_table)
+    if len({name.full_name.casefold() for name in (view, registry, answer)}) != 3:
+        raise SemanticQuerySparkError("view, registry and answer must be separate")
     if not run_id.strip() or question_id not in _QUESTIONS:
         raise SemanticQuerySparkError("question is outside the reviewed benchmark set")
     if evidence_status != "APPROVED" or stale:
@@ -65,7 +67,13 @@ def execute_semantic_query_spark(
     else:
         if "status" not in frame.columns:
             raise SemanticQuerySparkError("status_counts requires an approved status column")
-        rows = frame.groupBy("status").count().orderBy("status").limit(100).collect()
+        rows = frame.groupBy("status").count().orderBy("status").limit(101).collect()
+        if len(rows) > 100:
+            raise SemanticQuerySparkError("status_counts exceeds 100 groups")
+        if any(row["status"] is None for row in rows):
+            raise SemanticQuerySparkError("status_counts requires non-null status values")
+        if len({str(row["status"]) for row in rows}) != len(rows):
+            raise SemanticQuerySparkError("status labels must be distinct as strings")
         result = {"status_counts": {str(row["status"]): int(row["count"]) for row in rows}}
     payload = {
         "run_id": run_id,

@@ -51,3 +51,20 @@ def test_gateway_selection_and_release_receipt_are_deterministic() -> None:
 def test_safe_snapshot_rejects_raw_fields() -> None:
     with pytest.raises(ContractDenied, match="raw"):
         safe_snapshot({"raw_rows": [{"id": 1}]})
+
+
+@pytest.mark.parametrize(
+    ("view", "question", "status", "stale", "reason"),
+    [
+        ("db.source.customers", "known", "APPROVED", False, "prohibited"),
+        ("db.curated.Truth_Ledger", "known", "APPROVED", False, "prohibited"),
+        ("db.curated.secret", "known", "APPROVED", False, "prohibited"),
+        ("db.curated.summary", "unknown", "APPROVED", False, "benchmark"),
+        ("db.curated.summary", "known", "PENDING", False, "current"),
+        ("db.curated.summary", "known", "APPROVED", True, "current"),
+    ],
+)
+def test_reviewed_view_can_still_be_denied(view, question, status, stale, reason):
+    contract = GenieSemanticContract((view,), ("known",))
+    with pytest.raises(ContractDenied, match=reason):
+        contract.authorize(view=view, question_id=question, evidence_status=status, stale=stale)

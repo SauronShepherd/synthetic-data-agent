@@ -49,10 +49,12 @@ def publish_semantic_surface_spark(
     selected = _columns(columns)
     if not run_id.strip():
         raise SemanticSurfaceSparkError("run_id is required")
-    if not approved:
+    if len(set(map(str.casefold, selected))) != len(selected):
+        raise SemanticSurfaceSparkError("duplicate semantic columns")
+    if approved is not True:
         raise SemanticSurfaceSparkError("semantic surface requires approval")
-    if source.full_name == view.full_name:
-        raise SemanticSurfaceSparkError("semantic view must differ from its source")
+    if len({name.full_name.casefold() for name in (source, view, registry)}) != 3:
+        raise SemanticSurfaceSparkError("source, view and registry must be separate")
     if not spark.catalog.tableExists(source.full_name):
         raise SemanticSurfaceSparkError(f"source table does not exist: {source.full_name}")
     available = set(spark.table(source.quoted).columns)
