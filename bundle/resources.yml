@@ -1015,6 +1015,10 @@ resources:
           default: sda_dev.sda_integration.sda13_noisy__sda13_real_20261127
         - name: report_table
           default: sda_dev.sda_integration.sda14_quality_reports
+        - name: report_format
+          default: delta
+        - name: manifest_table
+          default: ""
         - name: truth_ledger_table
           default: ""
         - name: expected_count
@@ -1027,6 +1031,13 @@ resources:
           default: malformed_value
         - name: intended_use
           default: qa
+        - name: supporting_receipts_json
+          default: "[]"
+        - name: supporting_artifacts_json
+          default: "{}"
+        - name: quality_policy_json
+          default: >-
+            {"required_columns":["record_id","email","status","event_at"],"unique_key":"record_id","expected_count":40,"expected_baseline_count":40,"expected_defects":4,"expected_defect_type":"malformed_value","include_profile_receipt":true,"null_rates":{"email":0.0},"distributions":[{"id":"status_mix","column":"status","expected":{"active":0.5,"inactive":0.5},"tolerance":0.0,"hard_gate":true}],"rules":[{"rule_id":"status_is_declared","table":"candidate","predicates":[{"column":"status","operator":"in","values":["active","inactive"]}],"hard_gate":true}],"required_evidence_domains":["profile","distribution","nulls","business_rules","noise"]}
       tasks:
         - task_key: validate_quality
           spark_python_task:
@@ -1042,6 +1053,10 @@ resources:
               - "{{job.parameters.candidate_table}}"
               - --report-table
               - "{{job.parameters.report_table}}"
+              - --report-format
+              - "{{job.parameters.report_format}}"
+              - --manifest-table
+              - "{{job.parameters.manifest_table}}"
               - --truth-ledger-table
               - "{{job.parameters.truth_ledger_table}}"
               - --expected-count
@@ -1054,6 +1069,12 @@ resources:
               - "{{job.parameters.expected_defect_type}}"
               - --intended-use
               - "{{job.parameters.intended_use}}"
+              - --supporting-receipts-json
+              - "{{job.parameters.supporting_receipts_json}}"
+              - --supporting-artifacts-json
+              - "{{job.parameters.supporting_artifacts_json}}"
+              - --quality-policy-json
+              - "{{job.parameters.quality_policy_json}}"
           environment_key: quality_validator_environment
       environments:
         - environment_key: quality_validator_environment

@@ -20,3 +20,11 @@ def test_privacy_columns_are_unqualified() -> None:
     assert _columns("email, region") == ("email", "region")
     with pytest.raises(PrivacySparkError, match="unqualified"):
         _columns("customer.email")
+
+
+def test_privacy_source_requires_a_separate_report_table() -> None:
+    from pathlib import Path
+
+    source = Path("src/sda/privacy_spark.py").read_text(encoding="utf-8")
+    assert '"privacy report table must be separate from every input table"' in source
+    assert "report.full_name.casefold()" in source

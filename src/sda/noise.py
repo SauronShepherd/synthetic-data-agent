@@ -165,6 +165,7 @@ class NoiseResult:
         return {
             "baseline_fingerprint": self.baseline_fingerprint,
             "output_fingerprint": self.output_fingerprint,
+            "result_rows": len(self.rows),
             "mutation_count": len(self.mutations),
             "truth_ledger": self.truth_ledger(),
         }
