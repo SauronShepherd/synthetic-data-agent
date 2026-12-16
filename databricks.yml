@@ -157,6 +157,9 @@ variables:
   sda_noise_run_id:
     description: Run identifier used by the controlled-noise generator defaults.
     default: sda13-smoke
+  sda_semantic_surface_approved:
+    description: Whether the isolated semantic-surface default publishes its reviewed candidate.
+    default: "false"
   sda_lakebase_project_id:
     description: Lakebase Autoscaling project ID for operational SDA state.
     default: sda-state-dev

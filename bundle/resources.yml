@@ -1111,7 +1111,7 @@ resources:
         - name: columns
           default: record_id,status,event_at
         - name: approved
-          default: "false"
+          default: ${var.sda_semantic_surface_approved}
       tasks:
         - task_key: publish_semantic_surface
           spark_python_task:
