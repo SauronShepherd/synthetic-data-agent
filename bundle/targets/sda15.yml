@@ -1,0 +1,44 @@
+targets:
+  sda15:
+    mode: development
+    workspace:
+      root_path: /Workspace/Users/${workspace.current_user.userName}/.bundle/${bundle.name}/${bundle.target}
+    permissions:
+      - user_name: ${workspace.current_user.userName}
+        level: CAN_MANAGE
+    variables:
+      catalog_name: workspace
+      source_schema_name: sda15_source
+      output_schema_name: sda15_output
+      auto_create_uc_objects: "true"
+      seed_sample_data: "true"
+      allow_catalog_fallback: "true"
+      sda_catalog_allowlist: samples
+      sda_schema_allowlist: wanderbricks
+      sda_table_patterns: ""
+      sda_profile_catalog: workspace
+      sda_profile_schema: sda15_profiles
+      sda_profile_source_table: samples.wanderbricks.bookings
+      sda_allow_profile_schema_create: "true"
+      sda_metadata_inventory_table: workspace.sda15_profiles.metadata_inventory
+      sda_manifest_table: workspace.sda15_profiles.run_manifests
+      sda_artifact_registry_table: workspace.sda15_profiles.artifact_registry
+      sda_scope_catalog: samples
+      sda_scope_schema: wanderbricks
+      sda_scope_tables: users,bookings
+      sda_relationship_parent_table: samples.wanderbricks.users
+      sda_relationship_child_table: samples.wanderbricks.bookings
+      sda_relationship_output_table: workspace.sda15_profiles.relationship_analysis_scope
+      sda_graph_output_table: workspace.sda15_profiles.dependency_graph_scope
+      sda_scope_relationship_output_table: workspace.sda15_profiles.scope_relationship_evidence
+      sda_scope_graph_output_table: workspace.sda15_profiles.scope_graph_evidence
+      sda_pattern_registry_table: workspace.sda15_profiles.pattern_registry
+      sda_pattern_evidence_table: workspace.sda15_profiles.pattern_evidence
+      sda_lakebase_project_id: sda15-state-dev
+      sda_lakebase_display_name: SDA-15 durable state
+      sda_lakebase_branch_id: sda15
+      sda_lakebase_role_id: angel-alvarez-pascua
+      sda_lakebase_identity_type: USER
+      sda_lakebase_role_principal: ${workspace.current_user.userName}
+      sda_lakebase_database_id: databricks-postgres
+      sda_lakebase_database_name: databricks_postgres
