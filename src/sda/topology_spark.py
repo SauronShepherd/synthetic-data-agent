@@ -1,4 +1,4 @@
-"""Spark implementation of the bounded SDA 12 topology contract.
+"""Spark implementation of the bounded topology contract.
 
 The local :mod:`sda.topology` module is deliberately small and useful for
 fixtures.  This adapter keeps the node and edge domains in Spark DataFrames so
@@ -38,9 +38,9 @@ def topology_table_names(staging_schema: str, run_id: str) -> tuple[str, str, st
     catalog, schema = _schema_parts(staging_schema)
     suffix = _safe_run_id(run_id)
     return (
-        f"{catalog}.{schema}.sda12_nodes__{suffix}",
-        f"{catalog}.{schema}.sda12_edges__{suffix}",
-        f"{catalog}.{schema}.sda12_manifest__{suffix}",
+        f"{catalog}.{schema}.topology_nodes__{suffix}",
+        f"{catalog}.{schema}.topology_edges__{suffix}",
+        f"{catalog}.{schema}.topology_manifest__{suffix}",
     )
 
 

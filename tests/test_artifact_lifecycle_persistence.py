@@ -103,7 +103,7 @@ def test_lifecycle_waits_for_distributed_evidence_before_complete_header() -> No
         artifact_schema_version="1.0",
         status=ArtifactStatus.WRITING,
         tool_name="pattern_detector",
-        tool_version="sda07-v1",
+        tool_version="pattern-detector-v1",
         run_id="run",
         environment="dev",
         created_at="now",

@@ -7,7 +7,7 @@ from sda.patterns.models import PatternOrigin
 
 @dataclass(frozen=True, slots=True)
 class RulePrecedencePolicy:
-    version: str = "sda07-precedence-v1"
+    version: str = "pattern-precedence-v1"
     origin_rank: dict[PatternOrigin, int] | None = None
 
     def __post_init__(self) -> None:

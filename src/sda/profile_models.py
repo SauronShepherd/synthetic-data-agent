@@ -1,4 +1,4 @@
-"""Versioned, JSON-safe contracts for SDA 05 value-level profiling."""
+"""Versioned, JSON-safe contracts for value-level profiling."""
 
 from __future__ import annotations
 

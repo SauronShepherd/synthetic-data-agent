@@ -1,4 +1,4 @@
-"""Spark-native SDA 07 metric adapters.
+"""Spark-native metric adapters.
 
 These functions intentionally return DataFrames or bounded aggregate DataFrames;
 they never collect source rows to the driver.

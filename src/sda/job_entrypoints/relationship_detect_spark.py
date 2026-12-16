@@ -1,4 +1,4 @@
-"""Parameterized Spark entrypoint for one SDA-06 relationship analysis."""
+"""Parameterized Spark entrypoint for one relationship analysis."""
 
 from __future__ import annotations
 

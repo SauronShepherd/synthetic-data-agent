@@ -1,4 +1,4 @@
-"""Databricks-native SDA 07 Spark metric contract smoke test."""
+"""Databricks-native Spark metric contract smoke test."""
 
 from __future__ import annotations
 
@@ -104,7 +104,7 @@ def main() -> None:
     )
     if fanout.limit(1).count() < 1:
         raise RuntimeError("fan-out returned no aggregate result")
-    print("SDA07_SPARK_CONTRACT_OK")
+    print("SPARK_CONTRACT_OK")
 
 
 if __name__ == "__main__":

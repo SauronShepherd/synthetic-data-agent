@@ -1,4 +1,4 @@
-"""Deterministic, evidence-preserving SDA 07 pattern detection."""
+"""Deterministic, evidence-preserving pattern detection."""
 
 from sda.patterns.candidates import PatternCandidate, generate_candidates
 from sda.patterns.detector import PatternDetector

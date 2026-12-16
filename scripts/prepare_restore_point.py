@@ -16,7 +16,7 @@ def prepare_restore_point(dsn: str) -> tuple[str, str]:
     except ImportError as exc:  # pragma: no cover - depends on optional extra
         raise RuntimeError("install the 'postgres' extra to prepare a restore point") from exc
 
-    request_id = "sda08-restore-" + uuid4().hex
+    request_id = "restore-" + uuid4().hex
     with psycopg.connect(dsn) as connection:
         with connection.cursor() as cursor:
             cursor.execute(
@@ -26,7 +26,7 @@ def prepare_restore_point(dsn: str) -> tuple[str, str]:
                 "VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb, %s)",
                 (
                     request_id,
-                    "sda08-recovery-check",
+                    "recovery-check",
                     "dev",
                     request_id,
                     '{"catalog":"samples","schema":"wanderbricks","tables":["users"]}',

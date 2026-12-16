@@ -1,1 +1,1 @@
-"""Pure deterministic helpers used by the SDA 05 profiler."""
+"""Pure deterministic helpers used by the table profiler."""

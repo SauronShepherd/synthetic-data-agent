@@ -63,16 +63,16 @@ variables:
     description: Maximum number of metadata objects to return from uc_metadata_reader.
     default: "100"
   sda_profile_source_table:
-    description: Single fully qualified relation profiled by the SDA 05 job.
+    description: Single fully qualified relation profiled by the table profiler.
     default: main.sample_source.sample_table
   sda_profile_mode:
-    description: SDA 05 profiling mode.
+    description: Table profiling mode.
     default: quick
   sda_profile_catalog:
-    description: Governed catalog for SDA 05 profile evidence.
+    description: Governed catalog for profile evidence.
     default: sda_dev
   sda_profile_schema:
-    description: Governed schema for SDA 05 profile evidence.
+    description: Governed schema for profile evidence.
     default: profiles
   sda_integration_schema:
     description: Isolated Unity Catalog schema used by integration job defaults.
@@ -122,13 +122,13 @@ variables:
     description: Delta evidence table for governed analyze_scope graph artifacts.
     default: sda_dev.profiles.scope_graph_evidence
   sda_pattern_registry_table:
-    description: Compact SDA 07 pattern registry.
+    description: Compact pattern registry.
     default: sda_dev.profiles.pattern_registry
   sda_pattern_evidence_table:
-    description: Distributed SDA 07 pattern evidence.
+    description: Distributed pattern evidence.
     default: sda_dev.profiles.pattern_evidence
   sda_pattern_mode:
-    description: SDA 07 execution mode.
+    description: Pattern detection execution mode.
     default: quick
   sda_pattern_min_support_rows:
     description: Minimum support rows for a pattern candidate.
@@ -143,20 +143,20 @@ variables:
     description: Deterministic quick-mode sample seed.
     default: "1729"
   sda_pattern_max_rows_scanned:
-    description: Maximum source rows scanned by SDA 07.
+    description: Maximum source rows scanned by pattern detection.
     default: "100000"
   sda_quality_baseline_table:
-    description: Default clean baseline consumed by the SDA 14 quality validator.
-    default: ${var.catalog_name}.sda_integration.sda13_clean__sda13_real_20261127
+    description: Default clean baseline consumed by the quality validator.
+    default: ${var.catalog_name}.sda_integration.clean_baseline__noise_smoke
   sda_quality_candidate_table:
-    description: Default noisy candidate consumed by the SDA 14 quality validator.
-    default: ${var.catalog_name}.sda_integration.sda13_noisy__sda13_real_20261127
+    description: Default noisy candidate consumed by the quality validator.
+    default: ${var.catalog_name}.sda_integration.noisy_candidate__noise_smoke
   sda_quality_report_table:
     description: Default isolated quality report table.
-    default: ${var.catalog_name}.sda_integration.sda14_quality_reports
+    default: ${var.catalog_name}.sda_integration.quality_reports
   sda_noise_run_id:
     description: Run identifier used by the controlled-noise generator defaults.
-    default: sda13-smoke
+    default: noise-smoke
   sda_semantic_surface_approved:
     description: Whether the isolated semantic-surface default publishes its reviewed candidate.
     default: "false"

@@ -110,7 +110,7 @@ def spark():
     os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
     session = (
         pyspark.sql.SparkSession.builder.master("local[2]")
-        .appName("sda07-metrics-tests")
+        .appName("metrics-tests")
         .config("spark.ui.enabled", "false")
         .getOrCreate()
     )

@@ -237,8 +237,8 @@ class PatternConfig:
     include_spearman: bool = False
     statistical_screening_policy: str = "descriptive_no_p_values_v1"
     sensitive_value_policy: str = "no_values"
-    detector_version: str = "sda07-v2"
-    scoring_version: str = "sda07-policy-v1"
+    detector_version: str = "pattern-detector-v2"
+    scoring_version: str = "pattern-policy-v1"
     max_condition_depth: int = 2
     max_segment_cardinality: int = 50
     sample_fraction: float = 1.0

@@ -66,7 +66,7 @@ class DesignTool:
 def article_02_toolchain() -> tuple[DesignTool, ...]:
     """Return the legacy Article 02 coordination sequence.
 
-    This fixture is intentionally separate from the executable SDA 07 pipeline.
+    This fixture is intentionally separate from the executable pattern pipeline.
     """
     return (
         DesignTool(

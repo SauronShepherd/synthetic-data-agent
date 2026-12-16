@@ -1,10 +1,11 @@
-"""Typed, bounded evidence receipts for the SDA 14 quality report.
+"""Typed, bounded evidence receipts for the quality report.
 
-SDA 01-13 already produce the detailed artifacts. SDA 14 does not re-run
-those detectors and it must not copy their rows into a quality report. It
-does, however, validate the small aggregate contract that crosses the stage
-boundary: every receipt has a domain-specific metric payload, a provenance
-source, a fingerprint, and an explicit hard/soft treatment.
+Upstream components already produce the detailed artifacts. The quality
+validator does not re-run those detectors and it must not copy their rows
+into a quality report. It does, however, validate the small aggregate
+contract that crosses the component boundary: every receipt has a
+domain-specific metric payload, a provenance source, a fingerprint, and an
+explicit hard/soft treatment.
 """
 
 from __future__ import annotations
@@ -391,7 +392,7 @@ class BusinessRuleEvidenceMetrics:
 
 @dataclass(frozen=True, slots=True)
 class RelationshipEvidenceMetrics:
-    """Aggregate join/relationship metrics shared by SDA 06 and SDA 11."""
+    """Aggregate join/relationship metrics shared by relationship checks."""
 
     non_null_child_rows: int
     matched_child_rows: int
@@ -610,7 +611,7 @@ class RelationshipCoverageEvidenceMetrics:
 
 @dataclass(frozen=True, slots=True)
 class RelationalGenerationEvidenceMetrics:
-    """Bounded fan-out accounting emitted by the SDA 11 generator."""
+    """Bounded fan-out accounting emitted by the relational generator."""
 
     initial_total: int
     final_total: int
@@ -685,7 +686,7 @@ class RelationalGenerationEvidenceMetrics:
 
 @dataclass(frozen=True, slots=True)
 class TopologyEvidenceMetrics:
-    """Structural counts emitted by the SDA 12 topology adapter."""
+    """Structural counts emitted by the topology adapter."""
 
     node_count: int
     edge_count: int
@@ -752,7 +753,7 @@ class TopologyEvidenceMetrics:
 
 @dataclass(frozen=True, slots=True)
 class NoiseEvidenceMetrics:
-    """Controlled-noise accounting emitted by the SDA 13 adapter."""
+    """Controlled-noise accounting emitted by the noise adapter."""
 
     clean_rows: int
     noisy_rows: int
@@ -968,7 +969,7 @@ class QualityEvidenceReceipt:
 
 @dataclass(frozen=True, slots=True)
 class PriorEvidenceArtifacts:
-    """Bounded SDA 01-13 artifacts that feed one quality report.
+    """Bounded upstream artifacts that feed one quality report.
 
     These are artifact results, not source tables.  The adapter methods below
     extract only their aggregate receipts and never place source rows in the
@@ -1487,7 +1488,7 @@ def receipt_from_relationship_metrics(
     status: str | None = None,
     hard_gate: bool = False,
 ) -> QualityEvidenceReceipt:
-    """Adapt either SDA 06 join aggregates or SDA 11 fan-out accounting."""
+    """Adapt join aggregates or relational fan-out accounting."""
     data = _object_mapping(metrics, field_name="relationship metrics")
     generation_fields = {
         "initial_total",
@@ -1529,8 +1530,8 @@ def receipts_from_relationship_metrics(
 ) -> tuple[QualityEvidenceReceipt, ...]:
     """Convert one or many relationship artifact aggregates to receipts.
 
-    SDA 11 manifests may carry a mapping keyed by relationship name, while
-    SDA 06 and Spark join measurement return one aggregate.  Both shapes are
+    Relational manifests may carry a mapping keyed by relationship name,
+    while direct join measurement returns one aggregate. Both shapes are
     accepted, but every item still crosses the same typed adapter.
     """
     data = _object_mapping(metrics, field_name="relationship metrics")
@@ -1644,7 +1645,7 @@ def receipt_from_topology_result(
     receipt_id: str = "topology:execution",
     hard_gate: bool = False,
 ) -> QualityEvidenceReceipt:
-    """Convert the compact SDA 12 topology result to a typed receipt."""
+    """Convert the compact topology result to a typed receipt."""
     data = _object_mapping(result, field_name="topology result")
     metric_fields = {
         "node_count",
@@ -1719,7 +1720,7 @@ def receipt_from_noise_result(
     receipt_id: str = "noise:execution",
     hard_gate: bool = False,
 ) -> QualityEvidenceReceipt:
-    """Convert the compact SDA 13 noise result to a typed receipt."""
+    """Convert the compact noise result to a typed receipt."""
     data = _object_mapping(result, field_name="noise result")
     if hasattr(result, "rows"):
         rows = result.rows

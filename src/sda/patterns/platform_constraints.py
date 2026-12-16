@@ -126,7 +126,7 @@ def evaluate_platform_constraints(
         enforced = constraint.enforced and enforceable_kind
         warning: list[str] = []
         if key_kind:
-            warning.append("informational_key_requires_sda06_validation")
+            warning.append("informational_key_requires_relationship_validation")
         elif not enforceable_kind:
             warning.append("unsupported_constraint_kind_review_required")
 

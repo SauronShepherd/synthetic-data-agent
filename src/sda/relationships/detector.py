@@ -1,4 +1,4 @@
-"""SDA 06 relationship detector orchestration and versioned artifact."""
+"""Relationship detector orchestration and versioned artifact."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ class RelationshipDiscoveryConfig:
     max_composite_key_width: int = 3
     max_candidates_per_table: int = 100
     validation_mode: str = "exact"
-    detector_version: str = "sda06-v1"
+    detector_version: str = "relationship-detector-v1"
     max_relationship_candidates: int = 1_000
     max_verified_candidates: int = 1_000
     scoring_policy: RelationshipScoringPolicy = RelationshipScoringPolicy()
@@ -181,7 +181,7 @@ class RelationshipDetector:
             "scoring_policy_version": self.config.scoring_policy.version,
         }
         return {
-            "artifact_version": "sda06-relationship-v1",
+            "artifact_version": "relationship-v1",
             "analysis_id": f"relationship_analysis_{fingerprint(payload)}",
             "detector_version": self.config.detector_version,
             "scoring_policy_version": self.config.scoring_policy.version,

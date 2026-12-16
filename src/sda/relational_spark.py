@@ -53,7 +53,7 @@ def _qualified_schema(schema: str) -> tuple[str, str]:
 def _staged_table_name(schema: str, table: str, run_id: str) -> QualifiedName:
     catalog, schema_name = _qualified_schema(schema)
     safe_run = re.sub(r"[^A-Za-z0-9_]+", "_", run_id).strip("_") or "run"
-    return QualifiedName.parse(f"{catalog}.{schema_name}.{table}__sda11_{safe_run}")
+    return QualifiedName.parse(f"{catalog}.{schema_name}.{table}__{safe_run}")
 
 
 def _manifest_name(value: str, run_id: str) -> QualifiedName:
@@ -692,7 +692,7 @@ def validate_relational_spark(
     }
 
 
-def build_sda11_smoke_relational_plan(
+def build_relational_smoke_plan(
     *,
     target_catalog: str = "workspace",
     target_schema: str = "sda_integration",
@@ -769,11 +769,11 @@ def build_sda11_smoke_relational_plan(
     )
     plan = (
         GenerationPlan(
-            plan_id="sda11-relational-smoke",
+            plan_id="relational-smoke",
             plan_version=1,
-            request_id="sda11-smoke",
-            source_snapshot_ids=("sda11-fixture-snapshot",),
-            input_artifact_ids=("sda11-approved-graph",),
+            request_id="relational-smoke",
+            source_snapshot_ids=("relational-fixture-snapshot",),
+            input_artifact_ids=("approved-relationship-graph",),
             target_catalog=target_catalog,
             target_schema=target_schema,
             tables=(
@@ -923,7 +923,7 @@ def build_sda11_smoke_relational_plan(
 
 
 __all__ = [
-    "build_sda11_smoke_relational_plan",
+    "build_relational_smoke_plan",
     "generate_relational_spark",
     "validate_relational_spark",
 ]

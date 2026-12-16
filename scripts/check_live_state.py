@@ -6,8 +6,8 @@ import argparse
 import os
 
 DISPOSABLE_REQUEST_PATTERNS = (
-    "sda08-restore-%",
-    "sda09-live-%",
+    "restore-%",
+    "live-%",
     "live-%",
 )
 

@@ -9,8 +9,8 @@ from sda.artifacts.fingerprint import fingerprint
 from sda.patterns.models import Pattern
 from sda.runtime.identifiers import QualifiedName, quote_identifier
 
-PATTERN_REGISTRY_SCHEMA_VERSION = "sda07-pattern-registry-v4"
-PATTERN_EVIDENCE_SCHEMA_VERSION = "sda07-pattern-evidence-v1"
+PATTERN_REGISTRY_SCHEMA_VERSION = "pattern-registry-v4"
+PATTERN_EVIDENCE_SCHEMA_VERSION = "pattern-evidence-v1"
 
 _ASSOCIATION_NAMES = {
     "correlation": "pearson",
@@ -104,7 +104,7 @@ class PatternPersistence:
             input_artifact_ids=ref.input_artifact_ids,
             source_references=ref.source_references,
             detector_version=ref.tool_version,
-            scoring_policy_version=getattr(ref, "strategy_version", "sda07-policy-v1"),
+            scoring_policy_version=getattr(ref, "strategy_version", "pattern-policy-v1"),
         )
         ensure_pattern_registry_columns(self.spark, self.registry_table, rows)
         completed = persist_artifact_lifecycle(
@@ -147,9 +147,9 @@ def registry_rows(
     configuration_hash: str = "",
     input_artifact_ids: tuple[str, ...] = (),
     source_references: tuple[Any, ...] = (),
-    detector_version: str = "sda07-v2",
-    scoring_policy_version: str = "sda07-policy-v1",
-    precedence_policy_version: str = "sda07-precedence-v1",
+    detector_version: str = "pattern-detector-v2",
+    scoring_policy_version: str = "pattern-policy-v1",
+    precedence_policy_version: str = "pattern-precedence-v1",
     rules_as_of_date: str | None = None,
 ) -> list[dict[str, Any]]:
     return [

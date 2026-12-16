@@ -1,4 +1,4 @@
-"""Spark quality validation for the SDA 14 fixture."""
+"""Spark quality validation for the controlled fixture."""
 
 from __future__ import annotations
 
@@ -499,7 +499,7 @@ def validate_quality_spark(
     manifest_table: str | None = None,
     report_format: str = "delta",
 ) -> dict[str, Any]:
-    """Run the bounded SDA 14 contract and materialize a typed Delta report."""
+    """Run the bounded quality contract and materialize a typed Delta report."""
     policy = _policy(quality_policy)
     if report_format not in {"delta", "parquet"}:
         raise QualitySparkError("report_format must be delta or parquet")

@@ -1,4 +1,4 @@
-"""Databricks entrypoint for the SDA 13 controlled-noise smoke flow."""
+"""Databricks entrypoint for the controlled-noise smoke flow."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from sda.noise_spark import NoiseSparkError, generate_noise_spark
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda13-smoke")
+    parser.add_argument("--fixture", default="noise-smoke")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--staging-schema", required=True)
-    parser.add_argument("--noise-id", default="sda13-noise")
+    parser.add_argument("--noise-id", default="controlled-noise")
     parser.add_argument("--profile", default="qa")
     parser.add_argument("--defect-type", default="malformed_value")
     parser.add_argument("--budget", default=0, type=int)
@@ -27,8 +27,8 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda13-smoke":
-        raise SystemExit("only the sda13-smoke fixture is supported by this entrypoint")
+    if args.fixture != "noise-smoke":
+        raise SystemExit("only the noise-smoke fixture is supported by this entrypoint")
     try:
         result = generate_noise_spark(
             SparkSession.builder.getOrCreate(),

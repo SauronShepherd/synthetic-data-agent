@@ -20,10 +20,10 @@ targets:
       sda_table_patterns: ""
       sda_profile_catalog: workspace
       sda_profile_schema: sda15_profiles
-      sda_quality_baseline_table: workspace.sda15_integration.sda13_clean__sda14_smoke
-      sda_quality_candidate_table: workspace.sda15_integration.sda13_noisy__sda14_smoke
-      sda_quality_report_table: workspace.sda15_integration.sda14_quality_reports
-      sda_noise_run_id: sda14-smoke
+      sda_quality_baseline_table: workspace.sda15_integration.clean_baseline__noise_smoke
+      sda_quality_candidate_table: workspace.sda15_integration.noisy_candidate__noise_smoke
+      sda_quality_report_table: workspace.sda15_integration.quality_reports
+      sda_noise_run_id: noise-smoke
       sda_semantic_surface_approved: "true"
       sda_profile_source_table: samples.wanderbricks.bookings
       sda_allow_profile_schema_create: "true"
@@ -48,7 +48,7 @@ targets:
       sda_pattern_sample_seed: "1729"
       sda_pattern_max_rows_scanned: "100000"
       sda_lakebase_project_id: sda15-state-dev
-      sda_lakebase_display_name: SDA-15 durable state
+      sda_lakebase_display_name: Durable state
       sda_lakebase_branch_id: sda15
       sda_lakebase_role_id: angel-alvarez-pascua
       sda_lakebase_identity_type: USER

@@ -1,4 +1,4 @@
-"""Translate validated SDA 03-06 evidence into a table-local analytical scope."""
+"""Translate validated upstream evidence into a table-local analytical scope."""
 
 from __future__ import annotations
 

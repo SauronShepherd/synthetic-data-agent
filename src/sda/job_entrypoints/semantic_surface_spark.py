@@ -10,7 +10,7 @@ from sda.semantic_surface_spark import SemanticSurfaceSparkError, publish_semant
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda15-semantic-smoke")
+    parser.add_argument("--fixture", default="semantic-smoke")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--source-table", required=True)
     parser.add_argument("--view-table", required=True)
@@ -24,8 +24,8 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda15-semantic-smoke":
-        raise SystemExit("only the sda15-semantic-smoke fixture is supported")
+    if args.fixture != "semantic-smoke":
+        raise SystemExit("only the semantic-smoke fixture is supported")
     try:
         result = publish_semantic_surface_spark(
             SparkSession.builder.getOrCreate(),

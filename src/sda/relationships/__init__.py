@@ -1,4 +1,4 @@
-"""Relationship discovery and dependency planning for SDA 06."""
+"""Relationship discovery and dependency planning."""
 
 from sda.relationships.candidates import KeyProfile, discover_key_candidates
 from sda.relationships.detector import RelationshipDetector, RelationshipDiscoveryConfig

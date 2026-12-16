@@ -313,7 +313,7 @@ def test_prior_artifact_bundle_materializes_typed_receipts() -> None:
     assert summary.receipts[0].to_dict()["metrics"]
 
 
-def test_sda11_fanout_manifest_metrics_are_typed_relationship_receipts() -> None:
+def test_fanout_manifest_metrics_are_typed_relationship_receipts() -> None:
     summary = compose_supporting_evidence(
         artifacts=PriorEvidenceArtifacts(
             relationship_metrics={

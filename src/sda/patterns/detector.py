@@ -870,7 +870,7 @@ class PatternDetector:
                     or (SourceReference(table, "TABLE", "best_effort", None, None, None),)
                 ),
                 checksum=reuse_fingerprint,
-                summary="SDA 07 pattern registry",
+                summary="pattern registry",
                 input_artifact_ids=tuple(sorted(input_ids)),
                 reuse_fingerprint=reuse_fingerprint,
             )

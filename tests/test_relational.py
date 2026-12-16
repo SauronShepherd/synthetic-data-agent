@@ -18,11 +18,11 @@ from sda.relational import (
     stage_relational_dataset,
     validate_relational_tables,
 )
-from sda.relational_spark import build_sda11_smoke_relational_plan
+from sda.relational_spark import build_relational_smoke_plan
 
 
 def smoke():
-    return build_sda11_smoke_relational_plan()
+    return build_relational_smoke_plan()
 
 
 def test_relational_fixture_is_reproducible_and_structurally_valid() -> None:
@@ -161,7 +161,7 @@ def test_manifest_stages_retries_and_separates_validation_from_approval(tmp_path
         relational,
         row_counts=counts,
         run_id="retry-1",
-        output_namespace="workspace.sda11",
+        output_namespace="workspace.relational",
         staging_base_path=str(tmp_path),
         fanout_distributions=fanouts,
         fanout_mode="exact-total",

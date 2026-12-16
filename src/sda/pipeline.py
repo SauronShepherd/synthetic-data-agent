@@ -126,7 +126,7 @@ def run_standalone(
     run_manifest = RunManifest(
         run_id=plan.request_id,
         tool_name="standalone_generator",
-        tool_version="sda10-local-v1",
+        tool_version="local-v1",
         artifact_schema_version="1.0",
         environment="local",
         configuration_hash=plan.plan_fingerprint,

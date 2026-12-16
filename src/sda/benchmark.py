@@ -1,4 +1,4 @@
-"""Small, dependency-free latency summaries for the SDA-09 workload probe."""
+"""Small, dependency-free latency summaries for the workload probe."""
 
 from __future__ import annotations
 

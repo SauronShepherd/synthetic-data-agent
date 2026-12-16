@@ -31,10 +31,10 @@ def noise_table_names(staging_schema: str, run_id: str) -> tuple[str, str, str, 
     catalog, schema = _schema_parts(staging_schema)
     suffix = _safe_run_id(run_id)
     return (
-        f"{catalog}.{schema}.sda13_clean__{suffix}",
-        f"{catalog}.{schema}.sda13_noisy__{suffix}",
-        f"{catalog}.{schema}.sda13_truth_ledger__{suffix}",
-        f"{catalog}.{schema}.sda13_manifest__{suffix}",
+        f"{catalog}.{schema}.clean_baseline__{suffix}",
+        f"{catalog}.{schema}.noisy_candidate__{suffix}",
+        f"{catalog}.{schema}.truth_ledger__{suffix}",
+        f"{catalog}.{schema}.noise_manifest__{suffix}",
     )
 
 

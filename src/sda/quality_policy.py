@@ -1,7 +1,7 @@
-"""Explicit, bounded expectations for the SDA 14 quality validator.
+"""Explicit, bounded expectations for the quality validator.
 
 The policy is deliberately smaller than a general data-quality language. It
-describes the checks that SDA 14 can execute over a candidate and its related
+describes the checks that this validator can execute over a candidate and its related
 tables; it does not invent a statistical approval score or a later release
 decision.
 """
@@ -16,7 +16,7 @@ from typing import Any
 
 
 class QualityPolicyError(ValueError):
-    """Raised when a quality policy is ambiguous or outside SDA 14's scope."""
+    """Raised when a quality policy is ambiguous or outside this scope."""
 
 
 _ALIASES = {
@@ -274,7 +274,7 @@ def _normalise_topology(value: Any, index: int) -> dict[str, Any]:
 
 @dataclass(frozen=True, slots=True)
 class QualityPolicy:
-    """The executable SDA 14 quality contract."""
+    """The executable quality contract."""
 
     expected_count: int | None = None
     expected_baseline_count: int | None = None

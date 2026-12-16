@@ -1,4 +1,4 @@
-"""Central artifact registry abstractions used by SDA 07 and later stages."""
+"""Central artifact registry abstractions used by the governed pipeline."""
 
 from __future__ import annotations
 

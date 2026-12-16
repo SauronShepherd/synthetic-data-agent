@@ -5,7 +5,7 @@ resources:
       catalog_name: ${var.catalog_name}
       schema_name: ${var.sda_integration_schema}
       volume_type: MANAGED
-      comment: SDA-15 isolated Structured Streaming checkpoint volume
+      comment: Isolated Structured Streaming checkpoint volume
   jobs:
     uc_fixture:
       name: "[${bundle.target}] SDA UC Integration Fixture"
@@ -692,9 +692,9 @@ resources:
         stage: relational-error-validation
       parameters:
         - name: fixture
-          default: sda11-errors
+          default: relational-errors
         - name: run_id
-          default: sda11-errors
+          default: relational-errors
         - name: staging_schema
           default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: target_catalog
@@ -733,9 +733,9 @@ resources:
         stage: relational-generation
       parameters:
         - name: fixture
-          default: sda11-smoke
+          default: relational-smoke
         - name: run_id
-          default: sda11-smoke
+          default: relational-smoke
         - name: staging_schema
           default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: manifest_table
@@ -818,13 +818,13 @@ resources:
         stage: topology-generation
       parameters:
         - name: fixture
-          default: sda12-smoke
+          default: topology-smoke
         - name: run_id
-          default: sda12-smoke
+          default: topology-smoke
         - name: staging_schema
           default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: plan_fingerprint
-          default: sda12-plan
+          default: topology-plan
         - name: node_count
           default: "8"
         - name: edge_count
@@ -952,13 +952,13 @@ resources:
         stage: noise-generation
       parameters:
         - name: fixture
-          default: sda13-smoke
+          default: noise-smoke
         - name: run_id
           default: ${var.sda_noise_run_id}
         - name: staging_schema
           default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: noise_id
-          default: sda13-noise
+          default: controlled-noise
         - name: profile
           default: qa
         - name: defect_type
@@ -1013,9 +1013,9 @@ resources:
         stage: quality-validation
       parameters:
         - name: fixture
-          default: sda14-smoke
+          default: quality-smoke
         - name: run_id
-          default: sda14-smoke
+          default: quality-smoke
         - name: baseline_table
           default: ${var.sda_quality_baseline_table}
         - name: candidate_table
@@ -1099,9 +1099,9 @@ resources:
         stage: semantic-surface
       parameters:
         - name: fixture
-          default: sda15-semantic-smoke
+          default: semantic-smoke
         - name: run_id
-          default: sda15-semantic-smoke
+          default: semantic-smoke
         - name: source_table
           default: ${var.sda_quality_candidate_table}
         - name: view_table
@@ -1148,9 +1148,9 @@ resources:
         stage: semantic-query
       parameters:
         - name: fixture
-          default: sda15-semantic-query-smoke
+          default: semantic-query-smoke
         - name: run_id
-          default: sda15-semantic-query-smoke
+          default: semantic-query-smoke
         - name: view_table
           default: ${var.catalog_name}.${var.sda_integration_schema}.sda_genie_view
         - name: registry_table
@@ -1201,9 +1201,9 @@ resources:
         stage: privacy-validation
       parameters:
         - name: fixture
-          default: sda14-privacy-smoke
+          default: privacy-smoke
         - name: run_id
-          default: sda14-privacy-smoke
+          default: privacy-smoke
         - name: candidate_table
           default: ${var.sda_quality_candidate_table}
         - name: report_table
@@ -1268,7 +1268,7 @@ resources:
         - name: contract
           default: genie
         - name: run_id
-          default: sda15-smoke
+          default: operational-smoke
         - name: output_table
           default: ${var.catalog_name}.${var.sda_integration_schema}.sda_operational_contracts
         - name: human_approved

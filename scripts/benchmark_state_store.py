@@ -66,7 +66,7 @@ def benchmark(
 
     reconnect = _measure("connect_and_ping", iterations, warmup, connect_and_ping)
 
-    marker = f"sda09-benchmark-{uuid.uuid4()}"
+    marker = f"benchmark-{uuid.uuid4()}"
     request_id = str(uuid.uuid4())
     idempotency_key = marker
 
@@ -77,7 +77,7 @@ def benchmark(
                     "INSERT INTO sda_generation_requests "
                     "(request_id, requester_id, environment, idempotency_key, source_scope, generation_options) "
                     "VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb)",
-                    (request_id, "sda09-benchmark", "dev", idempotency_key, "{}", "{}"),
+                    (request_id, "benchmark", "dev", idempotency_key, "{}", "{}"),
                 )
                 cursor.execute(
                     "SELECT request_id FROM sda_generation_requests WHERE request_id = %s",

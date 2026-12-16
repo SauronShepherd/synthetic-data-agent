@@ -5,7 +5,7 @@ import pytest
 from sda.quality_policy import QualityPolicy, QualityPolicyError
 
 
-def test_quality_policy_normalises_all_sda14_candidate_domains() -> None:
+def test_quality_policy_normalises_all_candidate_domains() -> None:
     policy = QualityPolicy.from_mapping(
         {
             "required_columns": ["record_id", "status"],

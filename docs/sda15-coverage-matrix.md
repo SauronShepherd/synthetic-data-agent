@@ -16,7 +16,7 @@ Each row records the inherited capability, its SDA-15 executable verification, a
 | SDA-10 | Bounded standalone generation | Standalone Generator run `631161212880823`; Validate Generated Data run `671068826639598` | PASS |
 | SDA-11 | Relational generation and integrity smoke | Relational Generator run `1040190896185094`; Relational Error Smoke run `198088034355339` | PASS |
 | SDA-12 | Replayable topology and streams | Topology Generator run `239313143176899`; Deterministic Stream Generator run `998976199448640` | PASS |
-| SDA-13 | Controlled noise and truth ledger | Controlled Noise Generator run `834306498756079`; target default produces the `sda14-smoke` candidate | PASS |
+| SDA-13 | Controlled noise and truth ledger | Controlled Noise Generator run `834306498756079`; target default produces the neutral noisy candidate | PASS |
 | SDA-14 | Quality and privacy gates | Quality Validator run `332750796744576`; Privacy Validator run `971651286001995` | PASS |
 
 The SDA-15-specific governed semantic layer is verified separately by Semantic Surface Publisher run `313857082728050` and Semantic Query Benchmarks run `173411208913916`; the latter returned `active=20` and `inactive=20` for `status_counts`. The stale-evidence run `1101331900691832` was denied for the expected reason and created no answer row.

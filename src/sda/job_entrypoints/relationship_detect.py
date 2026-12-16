@@ -1,4 +1,4 @@
-"""Thin entrypoint for running SDA 06 from a job or notebook."""
+"""Thin entrypoint for running relationship detection from a job or notebook."""
 
 from __future__ import annotations
 

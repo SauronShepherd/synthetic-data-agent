@@ -1,4 +1,4 @@
-"""Databricks entrypoint for the SDA 14 quality-validation smoke flow."""
+"""Databricks entrypoint for the quality-validation smoke flow."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ def _optional_int(value: str) -> int | None:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda14-smoke")
+    parser.add_argument("--fixture", default="quality-smoke")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--baseline-table", required=True)
     parser.add_argument("--candidate-table", required=True)
@@ -80,8 +80,8 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda14-smoke":
-        raise SystemExit("only the sda14-smoke fixture is supported by this entrypoint")
+    if args.fixture != "quality-smoke":
+        raise SystemExit("only the quality-smoke fixture is supported by this entrypoint")
     try:
         result = validate_quality_spark(
             SparkSession.builder.getOrCreate(),

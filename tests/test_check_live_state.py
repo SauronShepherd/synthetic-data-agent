@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from types import SimpleNamespace
 
-from scripts.check_sda08_live_state import DISPOSABLE_REQUEST_PATTERNS, inspect_state
+from scripts.check_live_state import DISPOSABLE_REQUEST_PATTERNS, inspect_state
 
 
 class _Cursor:
@@ -44,7 +44,7 @@ class _Connection:
         return self._cursor
 
 
-def test_live_state_checker_counts_sda09_disposable_requests(monkeypatch) -> None:
+def test_live_state_checker_counts_disposable_requests(monkeypatch) -> None:
     cursor = _Cursor()
     connection = _Connection(cursor)
     fake_psycopg = SimpleNamespace(connect=lambda _dsn: connection)
@@ -55,4 +55,4 @@ def test_live_state_checker_counts_sda09_disposable_requests(monkeypatch) -> Non
     query, params = cursor.calls[-1]
     assert "LIKE ANY(%s)" in query
     assert params == (list(DISPOSABLE_REQUEST_PATTERNS),)
-    assert "sda09-live-%" in DISPOSABLE_REQUEST_PATTERNS
+    assert "live-%" in DISPOSABLE_REQUEST_PATTERNS

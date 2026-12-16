@@ -151,7 +151,7 @@ def test_platform_constraints_measure_violations_and_keep_keys_informational(spa
     assert primary_key.metric["method"] == "metadata_only"
     assert primary_key.lifecycle is PatternLifecycle.DECLARED_RULE
     assert primary_key.origin is PatternOrigin.DECLARED
-    assert "informational_key_requires_sda06_validation" in primary_key.warnings
+    assert "informational_key_requires_relationship_validation" in primary_key.warnings
 
 
 @pytest.fixture(scope="module")
@@ -166,7 +166,7 @@ def spark():
     os.environ["PYSPARK_DRIVER_PYTHON"] = sys.executable
     session = (
         pyspark.sql.SparkSession.builder.master("local[2]")
-        .appName("sda07-platform-constraint-tests")
+        .appName("platform-constraint-tests")
         .config("spark.ui.enabled", "false")
         .getOrCreate()
     )

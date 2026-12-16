@@ -1,4 +1,4 @@
-"""Executable architecture contract for SDA-09's Lakebase decision.
+"""Executable architecture contract for the Lakebase operational-state decision.
 
 The decision is deliberately workload-specific: Lakebase owns small, mutable
 coordination state and Delta remains the governed evidence plane. Keeping this
@@ -53,7 +53,7 @@ class DecisionCandidate:
 
 @dataclass(frozen=True, slots=True)
 class ArchitectureDecision:
-    """The narrow decision that SDA-09 records and tests."""
+    """The narrow decision that the operational-state boundary records and tests."""
 
     decision_id: str
     chosen_operational_store: str
@@ -79,8 +79,8 @@ class ArchitectureDecision:
         self.boundary.validate()
 
 
-SDA09_DECISION = ArchitectureDecision(
-    decision_id="SDA-09",
+LAKEBASE_DECISION = ArchitectureDecision(
+    decision_id="lakebase-operational-state",
     chosen_operational_store="Lakebase Postgres Autoscaling",
     analytical_store="Unity Catalog and Delta",
     criteria=(
@@ -161,4 +161,4 @@ SDA09_DECISION = ArchitectureDecision(
 )
 
 
-SDA09_DECISION.validate()
+LAKEBASE_DECISION.validate()

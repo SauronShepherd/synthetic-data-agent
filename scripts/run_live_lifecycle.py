@@ -1,4 +1,4 @@
-"""Run the disposable SDA-09 Lakebase lifecycle acceptance.
+"""Run the disposable Lakebase lifecycle acceptance.
 
 The flow exercises a request, run transition, immutable plan, audit event,
 approval, failed and successful step attempts, artifact reuse, and a renewable
@@ -48,34 +48,34 @@ def _cleanup(repository: PostgreSQLStateRepository, run_id: str, request_id: str
 
 def run_lifecycle(dsn: str) -> None:
     repository = PostgreSQLStateRepository.connect(dsn)
-    request_id = "sda09-live-request-" + uuid4().hex
-    run_id = "sda09-live-run-" + uuid4().hex
+    request_id = "live-request-" + uuid4().hex
+    run_id = "live-run-" + uuid4().hex
     try:
         request = repository.create_request(
-            RequestRecord(request_id, "sda09-live", "dev", uuid4().hex, "{}")
+            RequestRecord(request_id, "live-lifecycle", "dev", uuid4().hex, "{}")
         )
         run = repository.create_run(RunRecord(run_id, request.request_id, uuid4().hex))
-        repository.transition_run(run.run_id, WorkflowStatus.PLANNED, actor="sda09-live")
+        repository.transition_run(run.run_id, WorkflowStatus.PLANNED, actor="live-lifecycle")
         plan = PlanRecord(
-            "sda09-live-plan-" + uuid4().hex,
+            "live-plan-" + uuid4().hex,
             request.request_id,
             run.run_id,
             1,
-            "sda09-live-fingerprint",
+            "live-fingerprint",
             "approved",
             "{}",
         )
         assert repository.create_plan(plan) == plan
         event = AuditEvent(
-            run_id, "sda09_live", AuditLevel.INFO, "SDA-09 live lifecycle", metadata={"live": True}
+            run_id, "live_lifecycle", AuditLevel.INFO, "Live lifecycle", metadata={"live": True}
         )
         assert repository.record_audit_event(event) == event
         assert repository.record_approval(
-            Approval(run_id, "human", "approved", "sda09-live", "acceptance")
+            Approval(run_id, "human", "approved", "live-lifecycle", "acceptance")
         )
 
         first_step = RunStep(
-            "sda09-live-step-" + uuid4().hex,
+            "live-step-" + uuid4().hex,
             run_id,
             "profile",
             "table_profiler",
@@ -85,7 +85,7 @@ def run_lifecycle(dsn: str) -> None:
         repository.create_step(first_step)
         repository.update_step(replace(first_step, status=StepStatus.FAILED, error_code="TIMEOUT"))
         retry_step = RunStep(
-            "sda09-live-step-" + uuid4().hex,
+            "live-step-" + uuid4().hex,
             run_id,
             "profile",
             "table_profiler",
@@ -95,22 +95,22 @@ def run_lifecycle(dsn: str) -> None:
         )
         repository.create_step(retry_step)
         artifact_use = ArtifactUse(
-            "sda09-live-use-" + uuid4().hex,
+            "live-use-" + uuid4().hex,
             run_id,
             "profile-1",
             ArtifactDecision.REUSED,
-            "sda09-live-fingerprint",
+            "live-fingerprint",
             "compatible profile reused",
         )
         assert repository.record_artifact_use(artifact_use) == repository.record_artifact_use(
             artifact_use
         )
-        attempt_id = "sda09-live-attempt-" + uuid4().hex
+        attempt_id = "live-attempt-" + uuid4().hex
         claimed = repository.acquire_attempt(
-            ExecutionAttempt(run_id, attempt_id, "generate", worker_id="sda09-live")
+            ExecutionAttempt(run_id, attempt_id, "generate", worker_id="live-lifecycle")
         )
         renewed = repository.renew_attempt_lease(
-            attempt_id, worker_id="sda09-live", lease_seconds=60
+            attempt_id, worker_id="live-lifecycle", lease_seconds=60
         )
         assert renewed.lease_expires_at != claimed.lease_expires_at
         assert repository.complete_attempt(attempt_id, success=True).status.value == "succeeded"

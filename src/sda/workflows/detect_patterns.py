@@ -1,4 +1,4 @@
-"""Local workflow service for the SDA 07 artifact-aware coordinator."""
+"""Local workflow service for the artifact-aware coordinator."""
 
 from __future__ import annotations
 

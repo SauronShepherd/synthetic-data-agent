@@ -93,7 +93,7 @@ class SQLiteStateRepository(StateRepository):
         self._connection.commit()
 
     def _migrate_run_steps_retry_key(self) -> None:
-        """Upgrade pre-SDA-08 step tables without losing retry history."""
+        """Upgrade legacy step tables without losing retry history."""
 
         columns = {
             str(row[1]) for row in self._connection.execute("PRAGMA table_info(run_steps)")

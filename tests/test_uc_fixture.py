@@ -19,14 +19,14 @@ def test_cleanup_fixture_is_scoped_to_owned_tables() -> None:
     cleanup_fixture(spark, "workspace", "sda_integration", "run_123")
 
     assert spark.statements == [
-        "DROP TABLE IF EXISTS workspace.sda_integration.sda07_run_123_orders",
-        "DROP TABLE IF EXISTS workspace.sda_integration.sda07_run_123_customers",
-        "DROP TABLE IF EXISTS workspace.sda_integration.sda07_run_123_missingness_stability",
-        "DROP TABLE IF EXISTS workspace.sda_integration.sda07_run_123_fanout_stability_parent",
-        "DROP TABLE IF EXISTS workspace.sda_integration.sda07_run_123_fanout_stability_child",
-        "DROP TABLE IF EXISTS workspace.sda_integration.sda07_run_123_temporal_order_stability",
-        "DROP TABLE IF EXISTS workspace.sda_integration.sda07_run_123_temporal_lag_stability",
-        "DROP TABLE IF EXISTS workspace.sda_integration.sda07_run_123_transition_stability",
+        "DROP TABLE IF EXISTS workspace.sda_integration.fixture_run_123_orders",
+        "DROP TABLE IF EXISTS workspace.sda_integration.fixture_run_123_customers",
+        "DROP TABLE IF EXISTS workspace.sda_integration.fixture_run_123_missingness_stability",
+        "DROP TABLE IF EXISTS workspace.sda_integration.fixture_run_123_fanout_stability_parent",
+        "DROP TABLE IF EXISTS workspace.sda_integration.fixture_run_123_fanout_stability_child",
+        "DROP TABLE IF EXISTS workspace.sda_integration.fixture_run_123_temporal_order_stability",
+        "DROP TABLE IF EXISTS workspace.sda_integration.fixture_run_123_temporal_lag_stability",
+        "DROP TABLE IF EXISTS workspace.sda_integration.fixture_run_123_transition_stability",
     ]
     assert all("DROP SCHEMA" not in statement for statement in spark.statements)
 

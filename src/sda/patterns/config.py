@@ -1,4 +1,4 @@
-"""Public configuration alias for SDA 07."""
+"""Public configuration alias for pattern detection."""
 
 from sda.patterns.models import PatternConfig
 

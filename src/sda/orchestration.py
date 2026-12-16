@@ -1,4 +1,4 @@
-"""Small, explicit contracts for the governed interfaces in SDA 15–20."""
+"""Small, explicit contracts for governed interfaces."""
 
 from __future__ import annotations
 

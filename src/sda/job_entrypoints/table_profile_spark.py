@@ -1,4 +1,4 @@
-"""Thin Databricks entrypoint for one-table SDA 05 profiling."""
+"""Thin Databricks entrypoint for one-table profiling."""
 
 from __future__ import annotations
 

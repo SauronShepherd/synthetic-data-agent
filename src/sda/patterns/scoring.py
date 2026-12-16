@@ -17,7 +17,7 @@ class EvidenceQuality:
 
 @dataclass(frozen=True, slots=True)
 class PatternScoringPolicy:
-    version: str = "sda07-policy-v1"
+    version: str = "pattern-policy-v1"
     min_support_rows: int = 100
     min_correlation_abs: float = 0.2
 

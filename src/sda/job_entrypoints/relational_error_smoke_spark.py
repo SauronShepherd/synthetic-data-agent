@@ -1,4 +1,4 @@
-"""Databricks smoke job for SDA 11 fail-closed and validator error paths."""
+"""Databricks smoke job for fail-closed and validator error paths."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from sda.relational import (
 )
 from sda.relational_spark import (
     _staged_table_name,
-    build_sda11_smoke_relational_plan,
+    build_relational_smoke_plan,
     generate_relational_spark,
     validate_relational_spark,
 )
@@ -24,7 +24,7 @@ from sda.relational_spark import (
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda11-errors")
+    parser.add_argument("--fixture", default="relational-errors")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--staging-schema", required=True)
     parser.add_argument("--target-catalog", default="workspace")
@@ -49,11 +49,11 @@ def _simple_plan(*, incompatible: bool = False) -> Any:
     )
     plan = (
         GenerationPlan(
-            plan_id="sda11-error-smoke",
+            plan_id="relational-error-smoke",
             plan_version=1,
-            request_id="sda11-error-smoke",
-            source_snapshot_ids=("sda11-error-fixture",),
-            input_artifact_ids=("sda11-error-graph",),
+            request_id="relational-error-smoke",
+            source_snapshot_ids=("relational-error-fixture",),
+            input_artifact_ids=("relational-error-graph",),
             target_catalog="workspace",
             target_schema="sda_integration",
             tables=("parents", "children"),
@@ -103,10 +103,10 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda11-errors":
-        raise SystemExit("only the sda11-errors fixture is supported by this entrypoint")
+    if args.fixture != "relational-errors":
+        raise SystemExit("only the relational-errors fixture is supported by this entrypoint")
 
-    relational, row_counts, fanouts = build_sda11_smoke_relational_plan(
+    relational, row_counts, fanouts = build_relational_smoke_plan(
         target_catalog=args.target_catalog,
         target_schema=args.target_schema,
     )
@@ -189,16 +189,16 @@ def main() -> None:
             f"CREATE SCHEMA IF NOT EXISTS `{args.staging_schema.split('.')[0]}`.`{args.staging_schema.split('.')[1]}`"
         )
         duplicate_parent = _staged_table_name(
-            args.staging_schema, "sda11_error_duplicate_parents", args.run_id
+            args.staging_schema, "error_duplicate_parents", args.run_id
         )
         duplicate_child = _staged_table_name(
-            args.staging_schema, "sda11_error_duplicate_children", args.run_id
+            args.staging_schema, "error_duplicate_children", args.run_id
         )
         orphan_parent = _staged_table_name(
-            args.staging_schema, "sda11_error_orphan_parents", args.run_id
+            args.staging_schema, "error_orphan_parents", args.run_id
         )
         orphan_child = _staged_table_name(
-            args.staging_schema, "sda11_error_orphan_children", args.run_id
+            args.staging_schema, "error_orphan_children", args.run_id
         )
         created = [duplicate_parent, duplicate_child, orphan_parent, orphan_child]
         _write_delta(spark, duplicate_parent, [("p1",), ("p1",)], ["parent_id"])
@@ -246,7 +246,7 @@ def main() -> None:
     output = {"status": "FAIL" if failed else "PASS", "cases": results, "cleanup": "PASS"}
     print(json.dumps(output, sort_keys=True))
     if failed:
-        raise SystemExit("one or more SDA 11 error smoke cases did not fail closed")
+        raise SystemExit("one or more relational error smoke cases did not fail closed")
 
 
 if __name__ == "__main__":

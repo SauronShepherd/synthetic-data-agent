@@ -1,4 +1,4 @@
-"""Deterministic SDA 05 profiler.
+"""Deterministic table profiler.
 
 The pure row-oriented path is used by local tests and controlled fixtures. The Spark
 adapter supplies bounded rows/aggregates from a single approved relation; it never

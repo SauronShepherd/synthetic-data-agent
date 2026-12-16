@@ -21,7 +21,7 @@ def _identifier(value: str) -> str:
 def _fixture_prefix(catalog: str, schema: str, suffix: str) -> str:
     """Return the fully qualified prefix owned by one integration run."""
 
-    return f"{catalog}.{schema}.sda07_{suffix}"
+    return f"{catalog}.{schema}.fixture_{suffix}"
 
 
 def cleanup_fixture(
@@ -64,7 +64,7 @@ def main() -> None:
     spark = SparkSession.getActiveSession() or SparkSession.builder.getOrCreate()
     if args.mode == "cleanup":
         cleanup_fixture(spark, catalog, schema_name, suffix)
-        print(f"SDA07_FIXTURE_CLEANED {schema}")
+        print(f"FIXTURE_CLEANED {schema}")
         return
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     spark.sql(
@@ -207,7 +207,7 @@ def main() -> None:
         FROM base"""
     )
     print(
-        f"SDA07_FIXTURE_CREATED {prefix}_customers {prefix}_orders "
+        f"FIXTURE_CREATED {prefix}_customers {prefix}_orders "
         f"{prefix}_missingness_stability {prefix}_fanout_stability_parent "
         f"{prefix}_fanout_stability_child {prefix}_temporal_order_stability "
         f"{prefix}_temporal_lag_stability {prefix}_transition_stability"

@@ -10,7 +10,7 @@ from sda.privacy_spark import PrivacySparkError, validate_privacy_spark
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda14-privacy-smoke")
+    parser.add_argument("--fixture", default="privacy-smoke")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--candidate-table", required=True)
     parser.add_argument("--report-table", required=True)
@@ -28,8 +28,8 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda14-privacy-smoke":
-        raise SystemExit("only the sda14-privacy-smoke fixture is supported")
+    if args.fixture != "privacy-smoke":
+        raise SystemExit("only the privacy-smoke fixture is supported")
     try:
         result = validate_privacy_spark(
             SparkSession.builder.getOrCreate(),

@@ -10,7 +10,7 @@ from sda.semantic_query_spark import SemanticQuerySparkError, execute_semantic_q
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda15-semantic-query-smoke")
+    parser.add_argument("--fixture", default="semantic-query-smoke")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--view-table", required=True)
     parser.add_argument("--registry-table", required=True)
@@ -25,8 +25,8 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda15-semantic-query-smoke":
-        raise SystemExit("only the sda15-semantic-query-smoke fixture is supported")
+    if args.fixture != "semantic-query-smoke":
+        raise SystemExit("only the semantic-query-smoke fixture is supported")
     try:
         result = execute_semantic_query_spark(
             SparkSession.builder.getOrCreate(),

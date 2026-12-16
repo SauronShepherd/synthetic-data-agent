@@ -1,4 +1,4 @@
-"""Databricks entrypoint for the SDA 11 relational smoke flow."""
+"""Databricks entrypoint for the relational smoke flow."""
 
 from __future__ import annotations
 
@@ -7,14 +7,14 @@ import json
 
 from sda.relational import RelationalGenerationError
 from sda.relational_spark import (
-    build_sda11_smoke_relational_plan,
+    build_relational_smoke_plan,
     generate_relational_spark,
 )
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda11-smoke")
+    parser.add_argument("--fixture", default="relational-smoke")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--staging-schema", required=True)
     parser.add_argument("--manifest-table", required=True)
@@ -29,11 +29,11 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda11-smoke":
-        raise SystemExit("only the sda11-smoke fixture is supported by this entrypoint")
+    if args.fixture != "relational-smoke":
+        raise SystemExit("only the relational-smoke fixture is supported by this entrypoint")
     if args.approved.lower() != "true":
         raise SystemExit("relational generation requires approved=true")
-    relational, row_counts, fanouts = build_sda11_smoke_relational_plan(
+    relational, row_counts, fanouts = build_relational_smoke_plan(
         target_catalog=args.target_catalog,
         target_schema=args.target_schema,
     )

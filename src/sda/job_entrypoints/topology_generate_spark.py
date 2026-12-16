@@ -1,4 +1,4 @@
-"""Databricks entrypoint for the SDA 12 topology smoke flow."""
+"""Databricks entrypoint for the topology smoke flow."""
 
 from __future__ import annotations
 
@@ -10,10 +10,10 @@ from sda.topology_spark import TopologySparkError, generate_topology_spark
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda12-smoke")
+    parser.add_argument("--fixture", default="topology-smoke")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--staging-schema", required=True)
-    parser.add_argument("--plan-fingerprint", default="sda12-plan")
+    parser.add_argument("--plan-fingerprint", default="topology-plan")
     parser.add_argument("--node-count", default="8", type=int)
     parser.add_argument("--edge-count", default="8", type=int)
     parser.add_argument("--acyclic", default="false")
@@ -25,8 +25,8 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda12-smoke":
-        raise SystemExit("only the sda12-smoke fixture is supported by this entrypoint")
+    if args.fixture != "topology-smoke":
+        raise SystemExit("only the topology-smoke fixture is supported by this entrypoint")
     try:
         result = generate_topology_spark(
             SparkSession.builder.getOrCreate(),

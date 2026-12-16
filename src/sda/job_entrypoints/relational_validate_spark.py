@@ -1,4 +1,4 @@
-"""Databricks entrypoint for SDA 11 relational structural validation."""
+"""Databricks entrypoint for relational structural validation."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from sda.relational_spark import (
     _manifest_name,
     _staged_table_name,
-    build_sda11_smoke_relational_plan,
+    build_relational_smoke_plan,
     validate_relational_spark,
 )
 from sda.runtime.identifiers import QualifiedName
@@ -17,7 +17,7 @@ from sda.runtime.identifiers import QualifiedName
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--fixture", default="sda11-smoke")
+    parser.add_argument("--fixture", default="relational-smoke")
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--staging-schema", required=True)
     parser.add_argument("--manifest-table", required=True)
@@ -32,9 +32,9 @@ def main() -> None:
     from pyspark.sql import SparkSession
 
     args = parse_args()
-    if args.fixture != "sda11-smoke":
-        raise SystemExit("only the sda11-smoke fixture is supported by this entrypoint")
-    relational, expected_counts, _ = build_sda11_smoke_relational_plan(
+    if args.fixture != "relational-smoke":
+        raise SystemExit("only the relational-smoke fixture is supported by this entrypoint")
+    relational, expected_counts, _ = build_relational_smoke_plan(
         target_catalog=args.target_catalog,
         target_schema=args.target_schema,
     )

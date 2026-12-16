@@ -49,7 +49,7 @@ def test_existing_pattern_registry_gets_missing_v4_columns_before_write() -> Non
     spark = _Spark(["schema_version", "artifact_id", "status", "evidence_id"])
     rows: list[dict[str, Any]] = [
         {
-            "schema_version": "sda07-pattern-registry-v4",
+            "schema_version": "pattern-registry-v4",
             "evidence_quality_json": "{}",
             "lifecycle": "observed_pattern",
             "rule_provenance_json": "{}",

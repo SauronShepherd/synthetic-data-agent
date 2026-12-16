@@ -1,4 +1,4 @@
-"""Thin Databricks entrypoint for SDA 07 pattern detection."""
+"""Thin Databricks entrypoint for pattern detection."""
 
 from __future__ import annotations
 

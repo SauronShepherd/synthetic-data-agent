@@ -217,7 +217,7 @@ def run(spark: Any, args: argparse.Namespace) -> dict[str, Any]:
                     reuse_existing=True,
                 )
                 # Publish the profile in the canonical registry as well as the
-                # queryable profile tables. Downstream SDA-07 input validation
+                # queryable profile tables. Downstream pattern input validation
                 # resolves every artifact ID through this registry.
                 from sda.artifacts.delta import persist_artifact_registry
                 from sda.artifacts.models import (

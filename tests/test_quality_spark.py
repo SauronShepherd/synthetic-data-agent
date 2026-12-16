@@ -66,7 +66,7 @@ def test_changed_rows_compare_all_common_columns_not_only_email() -> None:
 
     spark = (
         SparkSession.builder.master("local[1]")
-        .appName("sda14-quality-change-detection-test")
+        .appName("quality-change-detection-test")
         .config("spark.ui.enabled", "false")
         .getOrCreate()
     )
@@ -136,11 +136,11 @@ def test_quality_spark_executes_policy_receipts_and_replaces_a_run() -> None:
 
     spark = (
         SparkSession.builder.master("local[2]")
-        .appName("sda14-quality-test")
+        .appName("quality-test")
         .config("spark.ui.enabled", "false")
         .getOrCreate()
     )
-    database = "sda14_quality_test"
+    database = "quality_test"
     try:
         spark.sql(f"CREATE DATABASE IF NOT EXISTS {database}")
     except Exception as exc:

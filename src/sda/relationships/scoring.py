@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 from typing import Any
 
-POLICY_VERSION = "sda06-v1"
+POLICY_VERSION = "relationship-policy-v1"
 
 
 @dataclass(frozen=True, slots=True)
