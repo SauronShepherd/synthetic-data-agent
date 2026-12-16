@@ -1,5 +1,7 @@
 # SDA 15 validation audit
 
+See the individual [SDA-01 to SDA-14 coverage matrix](sda15-coverage-matrix.md) for the accumulated capability and evidence mapping.
+
 ## What the two experiments establish
 
 | Article section | Implementation and evidence | Limit |
