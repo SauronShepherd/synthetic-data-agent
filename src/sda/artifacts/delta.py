@@ -258,6 +258,21 @@ def persist_distributed_evidence(
                 "distributed evidence requires stable row identity",
                 details={"location": location, "analysis_id": analysis_id},
             )
+
+        # ``DeltaTable.forName`` is not a reliable existence check with Spark
+        # Connect on Unity Catalog: for a table that has not been created yet
+        # it can return a lazy Delta relation whose first operation then raises
+        # ``DELTA_MISSING_DELTA_TABLE``.  Check the catalog before constructing
+        # that relation so the first publication creates a real Delta table and
+        # subsequent publications can use the idempotent merge path.
+        catalog = getattr(spark, "catalog", None)
+        if catalog is not None and hasattr(catalog, "tableExists") and not bool(
+            catalog.tableExists(location)
+        ):
+            frame.write.format("delta").mode("append").option(
+                "mergeSchema", "true"
+            ).saveAsTable(location)
+            return
         from delta.tables import DeltaTable
 
         try:

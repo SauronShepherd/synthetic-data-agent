@@ -86,7 +86,14 @@ class SparkArtifactRegistry:
     def get(self, artifact_id: str) -> ArtifactRef | None:
         from pyspark.sql import functions as F
 
-        rows = self._rows(F.col("artifact_id") == F.lit(artifact_id))
+        identity = F.col("artifact_id") == F.lit(artifact_id)
+        # A lifecycle publication deliberately keeps its WRITING receipt next
+        # to the COMPLETE receipt. ``get`` is the compatibility read used by
+        # ``require_complete`` and must resolve the published row instead of
+        # treating lifecycle history as a duplicate ID.
+        rows = self._rows(identity & (F.col("status") == F.lit(ArtifactStatus.COMPLETE.value)))
+        if not rows:
+            rows = self._rows(identity, limit=1)
         if len(rows) > 1:
             raise ArtifactCompatibilityError(
                 "duplicate artifact registry ID",

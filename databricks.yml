@@ -74,6 +74,12 @@ variables:
   sda_profile_schema:
     description: Governed schema for SDA 05 profile evidence.
     default: profiles
+  sda_integration_schema:
+    description: Isolated Unity Catalog schema used by integration job defaults.
+    default: sda_integration
+  sda_fixture_catalog:
+    description: Catalog used by the managed UC integration fixture job.
+    default: workspace
   sda_allow_best_effort_snapshot:
     description: Permit non-reproducible profiling when Delta history cannot provide a source version.
     default: "true"
@@ -139,6 +145,15 @@ variables:
   sda_pattern_max_rows_scanned:
     description: Maximum source rows scanned by SDA 07.
     default: "100000"
+  sda_quality_baseline_table:
+    description: Default clean baseline consumed by the SDA 14 quality validator.
+    default: ${var.catalog_name}.sda_integration.sda13_clean__sda13_real_20261127
+  sda_quality_candidate_table:
+    description: Default noisy candidate consumed by the SDA 14 quality validator.
+    default: ${var.catalog_name}.sda_integration.sda13_noisy__sda13_real_20261127
+  sda_quality_report_table:
+    description: Default isolated quality report table.
+    default: ${var.catalog_name}.sda_integration.sda14_quality_reports
   sda_lakebase_project_id:
     description: Lakebase Autoscaling project ID for operational SDA state.
     default: sda-state-dev

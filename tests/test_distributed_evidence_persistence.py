@@ -72,3 +72,44 @@ def test_distributed_evidence_rejects_missing_stable_identity() -> None:
         persist_distributed_evidence(
             object(), frame, "main.evidence.patterns", analysis_id="analysis-1"
         )
+
+
+def test_distributed_evidence_creates_missing_delta_table(monkeypatch: Any) -> None:
+    class _Writer:
+        def __init__(self) -> None:
+            self.saved_as = ""
+
+        def format(self, value: str) -> _Writer:
+            assert value == "delta"
+            return self
+
+        def mode(self, value: str) -> _Writer:
+            assert value == "append"
+            return self
+
+        def option(self, key: str, value: str) -> _Writer:
+            assert (key, value) == ("mergeSchema", "true")
+            return self
+
+        def saveAsTable(self, location: str) -> None:
+            self.saved_as = location
+
+    class _MissingFrame(_Frame):
+        def __init__(self) -> None:
+            self.write = _Writer()
+
+    class _Catalog:
+        @staticmethod
+        def tableExists(location: str) -> bool:
+            assert location == "main.evidence.patterns"
+            return False
+
+    class _Spark:
+        catalog = _Catalog()
+
+    monkeypatch.delitem(sys.modules, "delta.tables", raising=False)
+    frame = _MissingFrame()
+    persist_distributed_evidence(
+        _Spark(), frame, "main.evidence.patterns", analysis_id="analysis-1"
+    )
+    assert frame.write.saved_as == "main.evidence.patterns"

@@ -8,6 +8,8 @@ targets:
         level: CAN_MANAGE
     variables:
       catalog_name: workspace
+      sda_integration_schema: sda15_integration
+      sda_fixture_catalog: workspace
       source_schema_name: sda15_source
       output_schema_name: sda15_output
       auto_create_uc_objects: "true"
@@ -18,6 +20,9 @@ targets:
       sda_table_patterns: ""
       sda_profile_catalog: workspace
       sda_profile_schema: sda15_profiles
+      sda_quality_baseline_table: workspace.sda15_integration.sda13_clean__sda14_smoke
+      sda_quality_candidate_table: workspace.sda15_integration.sda13_noisy__sda14_smoke
+      sda_quality_report_table: workspace.sda15_integration.sda14_quality_reports
       sda_profile_source_table: samples.wanderbricks.bookings
       sda_allow_profile_schema_create: "true"
       sda_metadata_inventory_table: workspace.sda15_profiles.metadata_inventory
@@ -48,3 +53,5 @@ targets:
       sda_lakebase_role_principal: ${workspace.current_user.userName}
       sda_lakebase_database_id: databricks-postgres
       sda_lakebase_database_name: databricks_postgres
+      sda_stream_checkpoint_schema: sda15_integration
+      sda_stream_checkpoint_volume: /Volumes/workspace/sda15_integration/sda_stream_checkpoints

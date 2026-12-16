@@ -1,4 +1,11 @@
 resources:
+  volumes:
+    sda_stream_checkpoint_volume:
+      name: sda_stream_checkpoints
+      catalog_name: ${var.catalog_name}
+      schema_name: ${var.sda_integration_schema}
+      volume_type: MANAGED
+      comment: SDA-15 isolated Structured Streaming checkpoint volume
   jobs:
     uc_fixture:
       name: "[${bundle.target}] SDA UC Integration Fixture"
@@ -9,9 +16,9 @@ resources:
         stage: integration-fixture
       parameters:
         - name: catalog
-          default: workspace
+          default: ${var.sda_fixture_catalog}
         - name: schema
-          default: sda_integration
+          default: ${var.sda_integration_schema}
         - name: suffix
           default: smoke
         - name: mode
@@ -596,7 +603,7 @@ resources:
         stage: generation
       parameters:
         - name: output_table
-          default: ${var.output_schema_name}.generated_data
+          default: ${var.catalog_name}.${var.output_schema_name}.generated_data
         - name: run_id
           default: ""
         - name: request_id
@@ -689,11 +696,11 @@ resources:
         - name: run_id
           default: sda11-errors
         - name: staging_schema
-          default: ${var.catalog_name}.sda_integration
+          default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: target_catalog
           default: ${var.catalog_name}
         - name: target_schema
-          default: sda_integration
+          default: ${var.sda_integration_schema}
       tasks:
         - task_key: relational_error_smoke
           spark_python_task:
@@ -730,15 +737,15 @@ resources:
         - name: run_id
           default: sda11-smoke
         - name: staging_schema
-          default: ${var.catalog_name}.sda_integration
+          default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: manifest_table
-          default: ${var.catalog_name}.profiles.relational_generation_manifest
+          default: ${var.catalog_name}.${var.sda_profile_schema}.relational_generation_manifest
         - name: report_table
-          default: ${var.catalog_name}.profiles.relational_validation_reports
+          default: ${var.catalog_name}.${var.sda_profile_schema}.relational_validation_reports
         - name: target_catalog
           default: ${var.catalog_name}
         - name: target_schema
-          default: sda_integration
+          default: ${var.sda_integration_schema}
         - name: plan_fingerprint
           default: ""
         - name: approved
@@ -815,7 +822,7 @@ resources:
         - name: run_id
           default: sda12-smoke
         - name: staging_schema
-          default: ${var.catalog_name}.sda_integration
+          default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: plan_fingerprint
           default: sda12-plan
         - name: node_count
@@ -868,7 +875,7 @@ resources:
         - name: run_id
           default: sda-stream-smoke
         - name: staging_schema
-          default: ${var.catalog_name}.sda_integration
+          default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: stream_id
           default: sda-stream
         - name: plan_fingerprint
@@ -949,7 +956,7 @@ resources:
         - name: run_id
           default: sda13-smoke
         - name: staging_schema
-          default: ${var.catalog_name}.sda_integration
+          default: ${var.catalog_name}.${var.sda_integration_schema}
         - name: noise_id
           default: sda13-noise
         - name: profile
@@ -1010,11 +1017,11 @@ resources:
         - name: run_id
           default: sda14-smoke
         - name: baseline_table
-          default: sda_dev.sda_integration.sda13_clean__sda13_real_20261127
+          default: ${var.sda_quality_baseline_table}
         - name: candidate_table
-          default: sda_dev.sda_integration.sda13_noisy__sda13_real_20261127
+          default: ${var.sda_quality_candidate_table}
         - name: report_table
-          default: sda_dev.sda_integration.sda14_quality_reports
+          default: ${var.sda_quality_report_table}
         - name: report_format
           default: delta
         - name: manifest_table
@@ -1096,11 +1103,11 @@ resources:
         - name: run_id
           default: sda15-semantic-smoke
         - name: source_table
-          default: ${var.catalog_name}.sda_integration.sda_candidate
+          default: ${var.sda_quality_candidate_table}
         - name: view_table
-          default: ${var.catalog_name}.sda_integration.sda_genie_view
+          default: ${var.catalog_name}.${var.sda_integration_schema}.sda_genie_view
         - name: registry_table
-          default: ${var.catalog_name}.sda_integration.sda_genie_registry
+          default: ${var.catalog_name}.${var.sda_integration_schema}.sda_genie_registry
         - name: columns
           default: record_id,status,event_at
         - name: approved
@@ -1145,11 +1152,11 @@ resources:
         - name: run_id
           default: sda15-semantic-query-smoke
         - name: view_table
-          default: ${var.catalog_name}.sda_integration.sda_genie_view
+          default: ${var.catalog_name}.${var.sda_integration_schema}.sda_genie_view
         - name: registry_table
-          default: ${var.catalog_name}.sda_integration.sda_genie_registry
+          default: ${var.catalog_name}.${var.sda_integration_schema}.sda_genie_registry
         - name: answer_table
-          default: ${var.catalog_name}.sda_integration.sda_genie_answers
+          default: ${var.catalog_name}.${var.sda_integration_schema}.sda_genie_answers
         - name: question_id
           default: row_count
         - name: evidence_status
@@ -1198,9 +1205,9 @@ resources:
         - name: run_id
           default: sda14-privacy-smoke
         - name: candidate_table
-          default: ${var.catalog_name}.sda_integration.sda_candidate
+          default: ${var.sda_quality_candidate_table}
         - name: report_table
-          default: ${var.catalog_name}.sda_integration.sda_privacy_reports
+          default: ${var.catalog_name}.${var.sda_integration_schema}.sda_privacy_reports
         - name: direct_identifier_columns
           default: ""
         - name: approved_columns
@@ -1263,7 +1270,7 @@ resources:
         - name: run_id
           default: sda15-smoke
         - name: output_table
-          default: ${var.catalog_name}.sda_integration.sda_operational_contracts
+          default: ${var.catalog_name}.${var.sda_integration_schema}.sda_operational_contracts
         - name: human_approved
           default: "true"
       tasks:
@@ -1296,9 +1303,9 @@ resources:
         stage: validation
       parameters:
         - name: input_table
-          default: ${var.output_schema_name}.generated_data
+          default: ${var.catalog_name}.${var.output_schema_name}.generated_data
         - name: report_table
-          default: ${var.catalog_name}.profiles.validation_reports
+          default: ${var.catalog_name}.${var.sda_profile_schema}.validation_reports
         - name: run_id
           default: ""
         - name: expected_count
