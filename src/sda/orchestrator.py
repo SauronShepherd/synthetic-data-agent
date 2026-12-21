@@ -1,5 +1,5 @@
 # ruff: noqa: I001
-"""Minimal orchestrator proving Article 02 responsibility boundaries."""
+"""Minimal orchestrator proving orchestration responsibility boundaries."""
 
 from collections.abc import Iterable
 

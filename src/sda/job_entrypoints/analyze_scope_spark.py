@@ -1,4 +1,4 @@
-"""Governed scope-analysis entrypoint for the Article 01-06 workflow."""
+"""Governed scope-analysis entrypoint for the discovery and analysis workflow."""
 
 from __future__ import annotations
 

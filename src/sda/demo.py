@@ -1,16 +1,16 @@
-"""Article 02 architecture demonstration."""
+"""orchestration architecture demonstration."""
 
 from __future__ import annotations
 
 from sda.models import AgentState, GenerationRequest, SourceScope
 from sda.orchestrator import SyntheticDataAgent
-from sda.tools import article_02_toolchain
+from sda.tools import design_toolchain
 
 
 def run_design_demo() -> AgentState:
     """Run the design-only customers -> accounts -> transactions vertical slice."""
     request = GenerationRequest(
-        request_id="article-02-demo",
+        request_id="design-demo",
         source=SourceScope(
             catalog="main",
             schema="sales",
@@ -23,11 +23,11 @@ def run_design_demo() -> AgentState:
         target_schema="synthetic_sales",
     )
     state = AgentState(request=request)
-    return SyntheticDataAgent().run(state, article_02_toolchain())
+    return SyntheticDataAgent().run(state, design_toolchain())
 
 
 def run_metadata_demo() -> dict[str, object]:
-    """Run a deterministic Article 04 metadata-reader demo."""
+    """Run a deterministic metadata metadata-reader demo."""
     from sda.metadata_models import (
         ColumnMetadata,
         ConstraintKind,

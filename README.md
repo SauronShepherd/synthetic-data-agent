@@ -1,4 +1,4 @@
-# Synthetic Data Agent — SDA 00–09 (`0.9.0.dev0`)
+# Synthetic Data Agent — Synthetic Data Agent (`0.9.0.dev0`)
 
 The implemented deterministic pipeline is metadata -> profiles -> relationships -> patterns ->
 approved-plan generation -> validation/privacy gates -> publication contracts. The pattern detector emits
@@ -44,7 +44,7 @@ Bundle validation and deployment are environment-dependent; local checks cover c
 ## What this milestone adds
 
 - `uc_metadata_reader` as a deterministic metadata discovery tool.
-- Typed Article 04 metadata contracts in `metadata_models.py`.
+- Typed metadata metadata contracts in `metadata_models.py`.
 - Explicit metadata reader configuration: catalog allowlist, schema allowlist, table patterns, and object limit.
 - Real Databricks/Spark `INFORMATION_SCHEMA` adapter for Unity Catalog metadata.
 - Real local Databricks SQL Warehouse adapter for Unity Catalog metadata.
@@ -151,7 +151,7 @@ sda metadata-demo
 
 The same commands work in PowerShell.
 
-`design-demo` proves the Article 02 orchestration contract. `metadata-demo` returns a small normalized metadata inventory that shows allowed-object filtering, sensitivity signals, constraint hints, skipped objects, and warnings.
+`design-demo` proves the orchestration orchestration contract. `metadata-demo` returns a small normalized metadata inventory that shows allowed-object filtering, sensitivity signals, constraint hints, skipped objects, and warnings.
 
 ## Read real Unity Catalog metadata from a laptop
 

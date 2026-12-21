@@ -1,4 +1,4 @@
-"""Core contracts for the Article 02 architecture."""
+"""Core contracts for the orchestration architecture."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ class RunStage(StrEnum):
 
 
 class ToolName(StrEnum):
-    """Specialized deterministic tools named in Article 02."""
+    """Specialized deterministic tools named in orchestration."""
 
     UC_METADATA_READER = "uc_metadata_reader"
     TABLE_PROFILER = "table_profiler"

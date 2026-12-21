@@ -10,7 +10,6 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT_ROOTS = (
     "src",
@@ -38,7 +37,12 @@ def _product_files() -> list[Path]:
             files.extend(
                 p
                 for p in path.rglob("*")
-                if p.is_file() and not any(part.endswith(".egg-info") for part in p.parts)
+                if (
+                    p.is_file()
+                    and "__pycache__" not in p.parts
+                    and p.suffix not in {".pyc", ".pyo"}
+                    and not any(part.endswith(".egg-info") for part in p.parts)
+                )
             )
     return files
 

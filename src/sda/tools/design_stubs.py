@@ -1,4 +1,4 @@
-"""Legacy deterministic design fixtures used to exercise the Article 02 workflow.
+"""Legacy deterministic design fixtures used to exercise the orchestration workflow.
 
 These fixtures do not access Databricks or perform production generation. They prove
 that the agent coordinates specialized tools and records their outputs instead of
@@ -63,8 +63,8 @@ class DesignTool:
         return ToolResult(tool=self.name, stage=self.output_stage, artifacts=(artifact,))
 
 
-def article_02_toolchain() -> tuple[DesignTool, ...]:
-    """Return the legacy Article 02 coordination sequence.
+def design_toolchain() -> tuple[DesignTool, ...]:
+    """Return the legacy orchestration coordination sequence.
 
     This fixture is intentionally separate from the executable pattern pipeline.
     """
@@ -79,19 +79,19 @@ def article_02_toolchain() -> tuple[DesignTool, ...]:
             ToolName.TABLE_PROFILER,
             RunStage.PROFILED,
             "table_profiles",
-            "Profiling contract recorded; statistical implementation arrives in Article 05.",
+            "Profiling contract recorded; statistical implementation arrives in profiling.",
         ),
         DesignTool(
             ToolName.RELATIONSHIP_DETECTOR,
             RunStage.RELATIONSHIPS_MAPPED,
             "relationship_graph",
-            "Relationship contract recorded; detection arrives in Article 06.",
+            "Relationship contract recorded; detection arrives in relationship analysis.",
         ),
         DesignTool(
             ToolName.PATTERN_DETECTOR,
             RunStage.PATTERNS_DETECTED,
             "detected_patterns",
-            "Pattern detection contract recorded; implementation arrives in Article 07.",
+            "Pattern detection contract recorded; implementation arrives in pattern analysis.",
         ),
         DesignTool(
             ToolName.GENERATION_PLANNER,

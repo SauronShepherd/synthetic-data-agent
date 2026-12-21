@@ -80,7 +80,7 @@ class Settings:
         )
 
     def metadata_read_config(self) -> MetadataReadConfig:
-        """Build the explicit Article 04 metadata reader configuration."""
+        """Build the explicit metadata metadata reader configuration."""
         return MetadataReadConfig(
             catalog_allowlist=self.catalog_allowlist,
             schema_allowlist=self.schema_allowlist,

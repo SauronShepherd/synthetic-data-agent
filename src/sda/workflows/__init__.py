@@ -1,4 +1,4 @@
-"""Article 01-06 workflow coordinators."""
+"""discovery and analysis workflow coordinators."""
 
 from sda.workflows.analyze_scope import analyze_scope
 

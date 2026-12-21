@@ -1,4 +1,4 @@
-"""Article 04 metadata contracts for Unity Catalog discovery.
+"""metadata metadata contracts for Unity Catalog discovery.
 
 These models intentionally store metadata and interpreted signals only. They never
 store source table values.

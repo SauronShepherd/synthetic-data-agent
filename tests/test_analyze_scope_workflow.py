@@ -3,7 +3,7 @@ import pytest
 from sda.models import AgentState, GenerationRequest, SourceScope
 from sda.state import InMemoryStateRepository, PlanRecord, WorkflowStatus
 from sda.state_sqlite import SQLiteStateRepository
-from sda.tools.design_stubs import article_02_toolchain
+from sda.tools.design_stubs import design_toolchain
 from sda.workflows.analyze_scope import analyze_scope
 
 
@@ -23,7 +23,7 @@ def test_analyze_scope_returns_manifest_linked_to_artifacts() -> None:
         source=SourceScope("main", "sales", ("orders",)),
     )
 
-    state, manifest = analyze_scope(AgentState(request), article_02_toolchain()[:3])
+    state, manifest = analyze_scope(AgentState(request), design_toolchain()[:3])
 
     assert manifest.status == "complete"
     assert manifest.run_id == "request-1"
@@ -37,7 +37,7 @@ def test_analyze_scope_records_durable_step_handoffs() -> None:
     )
     repository = InMemoryStateRepository()
     state, _ = analyze_scope(
-        AgentState(request), article_02_toolchain()[:3], state_repository=repository
+        AgentState(request), design_toolchain()[:3], state_repository=repository
     )
     steps = repository.list_steps(request.request_id)
     assert len(steps) == 3
@@ -59,7 +59,7 @@ def test_analyze_scope_binds_run_to_immutable_plan_version() -> None:
     repository = InMemoryStateRepository()
     plan = PlanRecord("plan-1", request.request_id, request.request_id, 1, "fp-1", "approved", "{}")
     analyze_scope(
-        AgentState(request), article_02_toolchain()[:3], state_repository=repository, plan=plan
+        AgentState(request), design_toolchain()[:3], state_repository=repository, plan=plan
     )
     stored_run = repository.get_run(request.request_id)
     assert stored_run.plan_id == "plan-1"
@@ -78,7 +78,7 @@ def test_analyze_scope_persists_run_before_plan_for_sqlite_fk() -> None:
     )
     try:
         analyze_scope(
-            AgentState(request), article_02_toolchain()[:1], state_repository=repository, plan=plan
+            AgentState(request), design_toolchain()[:1], state_repository=repository, plan=plan
         )
         assert repository.get_plan(plan.plan_id) == plan
         assert repository.get_run(request.request_id).plan_id == plan.plan_id
@@ -105,7 +105,7 @@ def test_analyze_scope_advances_plan_bound_run_to_planned() -> None:
     )
 
     analyze_scope(
-        AgentState(request), article_02_toolchain()[:1], state_repository=repository, plan=plan
+        AgentState(request), design_toolchain()[:1], state_repository=repository, plan=plan
     )
 
     run = repository.get_run(request.request_id)
@@ -126,7 +126,7 @@ def test_analyze_scope_rejects_terminal_plan_status(status: str) -> None:
     with pytest.raises(ValueError, match="not executable"):
         analyze_scope(
             AgentState(request),
-            article_02_toolchain()[:1],
+            design_toolchain()[:1],
             state_repository=InMemoryStateRepository(),
             plan=plan,
         )
@@ -145,12 +145,12 @@ def test_analyze_scope_rejects_plan_rebinding_on_retry() -> None:
         "plan-2", request.request_id, request.request_id, 2, "fp-2", "approved", "{}"
     )
     analyze_scope(
-        AgentState(request), article_02_toolchain()[:1], state_repository=repository, plan=plan_one
+        AgentState(request), design_toolchain()[:1], state_repository=repository, plan=plan_one
     )
     with pytest.raises(ValueError, match="different plan"):
         analyze_scope(
             AgentState(request),
-            article_02_toolchain()[:1],
+            design_toolchain()[:1],
             state_repository=repository,
             plan=plan_two,
         )
@@ -163,10 +163,10 @@ def test_analyze_scope_resumes_by_skipping_completed_tools() -> None:
     )
     repository = InMemoryStateRepository()
     state, first_manifest = analyze_scope(
-        AgentState(request), article_02_toolchain()[:3], state_repository=repository
+        AgentState(request), design_toolchain()[:3], state_repository=repository
     )
     second_state, second_manifest = analyze_scope(
-        state, article_02_toolchain()[:3], state_repository=repository
+        state, design_toolchain()[:3], state_repository=repository
     )
     assert second_state is state
     assert second_manifest.status == first_manifest.status == "complete"
@@ -205,15 +205,15 @@ def test_failed_step_can_be_retried_and_completed() -> None:
             self.calls += 1
             if self.calls == 1:
                 raise ValueError("transient failure")
-            return article_02_toolchain()[1].run(state)
+            return design_toolchain()[1].run(state)
 
     tool = FlakyTool()
     state = AgentState(request)
     with pytest.raises(RuntimeError):
-        analyze_scope(state, article_02_toolchain()[:1] + (tool,), state_repository=repository)
+        analyze_scope(state, design_toolchain()[:1] + (tool,), state_repository=repository)
     assert any(step.status.value == "failed" for step in repository.list_steps(request.request_id))
     state, manifest = analyze_scope(
-        state, article_02_toolchain()[:1] + (tool,), state_repository=repository
+        state, design_toolchain()[:1] + (tool,), state_repository=repository
     )
     assert manifest.status == "complete"
     assert repository.list_steps(request.request_id)[0].status.value == "succeeded"

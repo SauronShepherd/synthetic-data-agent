@@ -1,8 +1,8 @@
-"""Article 04 Unity Catalog metadata reader.
+"""metadata Unity Catalog metadata reader.
 
 The module has two layers:
 
-* ``UcMetadataReader`` normalizes raw metadata into the Article 04 contract.
+* ``UcMetadataReader`` normalizes raw metadata into the metadata contract.
 * ``InformationSchemaMetadataAdapter`` executes real Unity Catalog
   ``INFORMATION_SCHEMA`` queries and returns that raw metadata.
 

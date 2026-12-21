@@ -32,11 +32,11 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers.add_parser("config", help="Print validated runtime configuration.")
     subparsers.add_parser(
         "design-demo",
-        help="Run the Article 02 design-only orchestration flow.",
+        help="Run the orchestration design-only orchestration flow.",
     )
     subparsers.add_parser(
         "metadata-demo",
-        help="Run the Article 04 local metadata-reader demo.",
+        help="Run the metadata local metadata-reader demo.",
     )
     subparsers.add_parser(
         "generate-demo",
