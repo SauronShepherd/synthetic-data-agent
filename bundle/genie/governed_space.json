@@ -5,14 +5,14 @@
   "space_id": "${var.genie_space_id}",
   "approved_surfaces": [
     {
-      "name": "sda_genie_view",
+      "name": "genie_campaign_view",
       "grain": "source-row",
-      "columns": ["record_id", "status", "event_at", "region"],
+      "columns": ["customer_id", "segment", "premium", "region"],
       "questions": ["row_count", "column_count", "status_counts", "customers_by_region"]
     }
   ],
   "instructions": [
-    "Use only the approved semantic surface.",
+    "Use only the approved semantic surface and do not silently discard null regions.",
     "Do not expose source, staging, truth-ledger, secret, or raw columns.",
     "Return the generated SQL and cite the semantic surface used."
   ],
