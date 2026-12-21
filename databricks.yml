@@ -51,7 +51,7 @@ variables:
     description: Service principal application ID used as the staging/prod run identity.
     default: __REQUIRED_SERVICE_PRINCIPAL__
   sda_catalog_allowlist:
-    description: Comma-separated Unity Catalog catalogs to inspect for Article 04 metadata discovery.
+    description: Comma-separated Unity Catalog catalogs to inspect for metadata discovery.
     default: sda_dev
   sda_schema_allowlist:
     description: Comma-separated schemas to inspect. Leave empty for all visible schemas in allowed catalogs.

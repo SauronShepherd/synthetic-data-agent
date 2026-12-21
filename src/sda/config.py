@@ -18,7 +18,7 @@ _ALLOWED_METADATA_RUNTIMES = {"auto", "spark", "databricks_sql"}
 
 @dataclass(frozen=True, slots=True)
 class Settings:
-    """Runtime settings for the Article 01 application shell."""
+    """Runtime settings for the application shell."""
 
     app_name: str = _DEFAULT_APP_NAME
     environment: str = _DEFAULT_ENVIRONMENT
