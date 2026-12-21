@@ -69,7 +69,7 @@ def main() -> None:
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     spark.sql(
         f"""CREATE OR REPLACE TABLE {prefix}_customers
-        (customer_id BIGINT, segment STRING, premium BOOLEAN, region STRING)
+        (customer_id BIGINT, segment STRING, premium BOOLEAN, region STRING, status STRING)
         USING DELTA"""
     )
     spark.sql(
@@ -80,8 +80,8 @@ def main() -> None:
     )
     spark.sql(
         f"""INSERT INTO {prefix}_customers VALUES
-        (1, 'premium', true, 'Asturias'), (2, 'standard', false, 'Madrid'),
-        (3, 'premium', true, 'Madrid')"""
+        (1, 'premium', true, 'Asturias', 'active'), (2, 'standard', false, 'Madrid', 'inactive'),
+        (3, 'premium', true, 'Madrid', 'active')"""
     )
     spark.sql(
         f"""INSERT INTO {prefix}_orders VALUES
