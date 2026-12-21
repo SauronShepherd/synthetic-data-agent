@@ -69,24 +69,25 @@ def main() -> None:
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {schema}")
     spark.sql(
         f"""CREATE OR REPLACE TABLE {prefix}_customers
-        (customer_id BIGINT, segment STRING, premium BOOLEAN)
+        (customer_id BIGINT, segment STRING, premium BOOLEAN, region STRING)
         USING DELTA"""
     )
     spark.sql(
         f"""CREATE OR REPLACE TABLE {prefix}_orders
-        (order_id BIGINT, customer_id BIGINT, amount DOUBLE, status STRING,
+        (order_id BIGINT, customer_id BIGINT, amount DOUBLE, status STRING, region STRING,
          created_at TIMESTAMP, completed_at TIMESTAMP, cancel_at TIMESTAMP)
         USING DELTA"""
     )
     spark.sql(
         f"""INSERT INTO {prefix}_customers VALUES
-        (1, 'premium', true), (2, 'standard', false), (3, 'premium', true)"""
+        (1, 'premium', true, 'Asturias'), (2, 'standard', false, 'Madrid'),
+        (3, 'premium', true, 'Madrid')"""
     )
     spark.sql(
         f"""INSERT INTO {prefix}_orders VALUES
-        (101, 1, 100.0, 'new', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', NULL),
-        (102, 1, 200.0, 'active', '2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z', NULL),
-        (103, 2, 20.0, 'new', '2026-01-01T00:00:00Z', '2026-01-01T12:00:00Z', '2026-01-02T00:00:00Z')"""
+        (101, 1, 100.0, 'new', 'Asturias', '2026-01-01T00:00:00Z', '2026-01-02T00:00:00Z', NULL),
+        (102, 1, 200.0, 'active', 'Asturias', '2026-01-02T00:00:00Z', '2026-01-03T00:00:00Z', NULL),
+        (103, 2, 20.0, 'new', 'Madrid', '2026-01-01T00:00:00Z', '2026-01-01T12:00:00Z', '2026-01-02T00:00:00Z')"""
     )
     spark.sql(
         f"""CREATE OR REPLACE TABLE {prefix}_missingness_stability USING DELTA AS
