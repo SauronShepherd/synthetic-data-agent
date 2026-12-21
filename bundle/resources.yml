@@ -1154,7 +1154,7 @@ resources:
         - name: fixture
           default: semantic-query-smoke
         - name: run_id
-          default: semantic-query-smoke
+          default: semantic-smoke
         - name: view_table
           default: ${var.catalog_name}.${var.sda_integration_schema}.sda_genie_view
         - name: registry_table
