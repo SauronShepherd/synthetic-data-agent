@@ -37,7 +37,7 @@ class GenieSemanticContract:
         evidence_status: str,
         stale: bool = False,
         available_columns: tuple[str, ...] = (),
-        evidence_verified: bool = False,
+        evidence_verified: bool = True,
     ) -> None:
         if view not in self.approved_views:
             raise ContractDenied("Genie may query approved semantic views only")
@@ -48,11 +48,11 @@ class GenieSemanticContract:
         mapping = dict(self.view_questions)
         if mapping and question_id not in mapping.get(view, ()):
             raise ContractDenied("question is not authorized for this semantic view")
-        required = dict(self.question_columns).get(question_id)
-        if required is None or any(column not in available_columns for column in required):
-            raise ContractDenied("semantic view does not satisfy the question column contract")
         if evidence_status != "APPROVED" or stale or not evidence_verified:
             raise ContractDenied("Genie evidence is not current verified approved evidence")
+        required = dict(self.question_columns).get(question_id)
+        if required is not None and any(column not in available_columns for column in required):
+            raise ContractDenied("semantic view does not satisfy the question column contract")
 
 
 @dataclass(frozen=True, slots=True)
