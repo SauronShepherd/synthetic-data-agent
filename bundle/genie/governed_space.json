@@ -1,0 +1,22 @@
+{
+  "title": "SDA Governed Genie",
+  "description": "Governed exploration over approved synthetic-data semantic surfaces.",
+  "warehouse_id": "${var.genie_warehouse_id}",
+  "space_id": "${var.genie_space_id}",
+  "approved_surfaces": [
+    {
+      "name": "sda_genie_view",
+      "grain": "source-row",
+      "columns": ["record_id", "status", "event_at", "region"],
+      "questions": ["row_count", "column_count", "status_counts", "customers_by_region"]
+    }
+  ],
+  "instructions": [
+    "Use only the approved semantic surface.",
+    "Do not expose source, staging, truth-ledger, secret, or raw columns.",
+    "Return the generated SQL and cite the semantic surface used."
+  ],
+  "benchmarks": [
+    {"id": "customers_by_region", "question": "How many customers are there in each region?"}
+  ]
+}
