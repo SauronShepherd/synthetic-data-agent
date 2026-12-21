@@ -1,4 +1,4 @@
-"""SDA 06 notebook driver.
+"""Relationship detection notebook driver.
 
 The production notebook should replace ``tables`` and ``rows`` with the
 normalized uc_metadata_reader and cached table_profiler artifacts. All

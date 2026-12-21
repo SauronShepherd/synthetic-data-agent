@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # SDA 03 — Self-Contained Bootstrap Check
+# MAGIC # Self-Contained Bootstrap Check
 # MAGIC
 # MAGIC This job proves that the bundle can deploy, pass target-specific parameters,
 # MAGIC run under the configured identity, prepare a minimal development Unity Catalog

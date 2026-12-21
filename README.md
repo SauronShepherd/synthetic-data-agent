@@ -1,7 +1,7 @@
 # Synthetic Data Agent — SDA 00–09 (`0.9.0.dev0`)
 
 The implemented deterministic pipeline is metadata -> profiles -> relationships -> patterns ->
-approved-plan generation -> validation/privacy gates -> publication contracts. SDA 07 emits
+approved-plan generation -> validation/privacy gates -> publication contracts. The pattern detector emits
 review-safe, versioned pattern registry/evidence artifacts; the repository now also contains
 bounded local generation, relational/streaming/topology/noise contracts, and a Spark generation
 boundary.
@@ -10,7 +10,7 @@ This branch extends the governed Articles 04–05 foundation with relationship
 discovery, key validation, join evidence, and dependency-graph planning.
 
 The project does not yet claim a production-complete synthetic data service. Local generation
-is deterministic and bounded; the SDA-09 `sda` dev acceptance also verifies the Lakebase
+is deterministic and bounded; the Lakebase `sda` dev acceptance also verifies the Lakebase
 control plane and a disposable three-row Spark generation/validation path. Production-scale
 validation, privacy review, and governed publication still require broader workspace-backed
 integration tests.
@@ -22,18 +22,18 @@ This branch now supports three execution modes:
 - **Local demo mode** with deterministic sample metadata.
 - **Local Databricks SQL Warehouse mode** through the Databricks SQL Connector.
 - **Databricks Bundle serverless mode** for Databricks Free/serverless workspaces.
-- **SDA 07 pattern evidence workflow** through the Databricks bundle, including
-  persisted pattern registry/evidence artifacts and its SDA 04–06 upstream inputs.
+- **Pattern evidence workflow** through the Databricks bundle, including
+  persisted pattern registry/evidence artifacts and its metadata, profiling, and relationship inputs.
 - Bounded privacy review for sensitive/direct identifiers, rare quasi-identifiers, and
   duplicate-row risk, with schema-versioned, raw-value-free findings.
 - Standalone Spark generation manifests containing the approved seed, output schema,
   fingerprints, receipt, and lineage; `--manifest-path` writes them atomically.
 - A bundle-deployed standalone Spark writer and Delta validation gate with bounded row-count
-  and required-column checks; the SDA-09 dev smoke removes its temporary tables after validation.
+  and required-column checks; the Lakebase dev smoke removes its temporary tables after validation.
 - Controlled local noise profiles use deterministic default mutation rates of 1% (historical),
   5% (mild), 10% (QA), and 25% (stress). An explicit `budget` or `budget_rate` overrides the
   profile default; every result is immutable and carries a raw-value-free truth ledger.
-- SDA 09 records the workload-specific Lakebase decision in executable code and an ADR:
+- The workload-specific Lakebase decision is recorded in executable code and an ADR:
   Lakebase owns operational coordination state, while Unity Catalog and Delta own analytical
   evidence. `scripts/benchmark_state_store.py` provides a disposable connection and short-
   transaction probe without claiming an apples-to-apples benchmark of unprovisioned alternatives;
@@ -229,7 +229,7 @@ databricks bundle deploy -t dev --profile <profile-name>
 databricks bundle run uc_metadata_reader -t dev --profile <profile-name>
 ```
 
-Run the SDA 07 pattern detector in serverless dry-run mode:
+Run the pattern detector in serverless dry-run mode:
 
 ```bash
 databricks bundle run pattern_detector -t dev --profile <profile-name> \
@@ -249,7 +249,7 @@ databricks bundle run analyze_scope -t dev --profile <profile-name> --params="ca
 The non-dry-run path reads the requested scope from Unity Catalog metadata and
 fails closed if any requested table is not visible in the governed inventory.
 
-Run the SDA 05 profiler against one approved relation:
+Run the profiler against one approved relation:
 
 ```bash
 databricks bundle run table_profiler -t dev --profile <profile-name> \
