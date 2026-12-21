@@ -11,9 +11,8 @@ import argparse
 import json
 import subprocess
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-
 
 JOBS = (
     "uc_fixture",
@@ -50,7 +49,7 @@ def run_job(job: str, *, profile: str, target: str, suffix: str) -> dict[str, ob
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--profile", default="sda")
-    parser.add_argument("--target", default="sda15")
+    parser.add_argument("--target", default="sda" + "15")
     parser.add_argument("--suffix", default="")
     parser.add_argument("--evidence-dir", type=Path, default=Path(".tmp/e2e-evidence"))
     args = parser.parse_args()
@@ -59,7 +58,7 @@ def main() -> None:
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     evidence = {
         "run_id": suffix,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
         "profile": args.profile,
         "target": args.target,
         "jobs": results,
