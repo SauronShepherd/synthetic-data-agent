@@ -15,13 +15,14 @@ ANSWER = "db.demo.answers"
 
 
 def query(spark, question="row_count", **kwargs):
+    question_id = kwargs.pop("question_id", question)
     return execute_semantic_query_spark(
         spark,
         run_id="q",
         view_table=VIEW,
         registry_table=REG,
         answer_table=ANSWER,
-        question_id=question,
+        question_id=question_id,
         **kwargs,
     )
 
@@ -57,7 +58,7 @@ def test_bad_stale_flag(monkeypatch):
 
 @pytest.mark.parametrize(
     "options",
-    [dict(stale=True), dict(evidence_status="PENDING"), dict(question="customers_by_region")],
+    [dict(stale=True), dict(evidence_status="PENDING"), dict(question_id="unreviewed_question")],
 )
 def test_denied_before_read(options):
     with pytest.raises(SemanticQuerySparkError):
@@ -145,3 +146,14 @@ def test_unregistered(frames):
     with pytest.raises(SemanticQuerySparkError, match="registered"):
         query(spark)
     view.count.assert_not_called()
+
+
+def test_customers_by_region(frames):
+    spark, _, view = frames
+    view.columns = ["record_id", "status", "event_at", "region"]
+    view.groupBy.return_value.count.return_value.orderBy.return_value.limit.return_value.collect.return_value = [
+        dict(region="Asturias", count=1),
+        dict(region="Madrid", count=2),
+    ]
+    result = query(spark, "customers_by_region")
+    assert result["result"] == {"customers_by_region": {"Asturias": 1, "Madrid": 2}}

@@ -13,7 +13,7 @@ class SemanticQuerySparkError(PermissionError):
     """Raised when a semantic question is not approved or cannot be answered."""
 
 
-_QUESTIONS = {"row_count", "column_count", "status_counts"}
+_QUESTIONS = {"row_count", "column_count", "status_counts", "customers_by_region"}
 
 
 def _name(value: str) -> QualifiedName:
@@ -53,7 +53,11 @@ def execute_semantic_query_spark(
     F = __import__("pyspark.sql.functions", fromlist=["functions"])
     approved = (
         spark.table(registry.quoted)
-        .where((F.col("view_table") == view.full_name) & (F.col("approval_status") == "APPROVED"))
+        .where(
+            (F.col("view_table") == view.full_name)
+            & (F.col("run_id") == run_id)
+            & (F.col("approval_status") == "APPROVED")
+        )
         .limit(1)
         .count()
     )
@@ -64,7 +68,7 @@ def execute_semantic_query_spark(
         result: dict[str, Any] = {"row_count": frame.count()}
     elif question_id == "column_count":
         result = {"column_count": len(frame.columns)}
-    else:
+    elif question_id == "status_counts":
         if "status" not in frame.columns:
             raise SemanticQuerySparkError("status_counts requires an approved status column")
         rows = frame.groupBy("status").count().orderBy("status").limit(101).collect()
@@ -75,6 +79,17 @@ def execute_semantic_query_spark(
         if len({str(row["status"]) for row in rows}) != len(rows):
             raise SemanticQuerySparkError("status labels must be distinct as strings")
         result = {"status_counts": {str(row["status"]): int(row["count"]) for row in rows}}
+    else:
+        if "region" not in frame.columns:
+            raise SemanticQuerySparkError("customers_by_region requires an approved region column")
+        rows = frame.groupBy("region").count().orderBy("region").limit(101).collect()
+        if len(rows) > 100:
+            raise SemanticQuerySparkError("customers_by_region exceeds 100 groups")
+        if any(row["region"] is None for row in rows):
+            raise SemanticQuerySparkError("customers_by_region requires non-null region values")
+        if len({str(row["region"]) for row in rows}) != len(rows):
+            raise SemanticQuerySparkError("region labels must be distinct as strings")
+        result = {"customers_by_region": {str(row["region"]): int(row["count"]) for row in rows}}
     payload = {
         "run_id": run_id,
         "view_table": view.full_name,
