@@ -1112,6 +1112,8 @@ resources:
           default: record_id,status,event_at
         - name: approved
           default: ${var.sda_semantic_surface_approved}
+        - name: approval_evidence
+          default: ${var.sda_semantic_surface_approval_evidence}
       tasks:
         - task_key: publish_semantic_surface
           spark_python_task:
@@ -1131,6 +1133,8 @@ resources:
               - "{{job.parameters.columns}}"
               - --approved
               - "{{job.parameters.approved}}"
+              - --approval-evidence
+              - "{{job.parameters.approval_evidence}}"
           environment_key: semantic_surface_environment
       environments:
         - environment_key: semantic_surface_environment

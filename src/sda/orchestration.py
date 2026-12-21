@@ -19,6 +19,14 @@ class ContractDenied(PermissionError):
 class GenieSemanticContract:
     approved_views: tuple[str, ...]
     benchmark_questions: tuple[str, ...]
+    view_questions: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    question_columns: tuple[tuple[str, tuple[str, ...]], ...] = (
+        ("row_count", ()),
+        ("column_count", ()),
+        ("status_counts", ("status",)),
+        ("customers_by_region", ("region",)),
+    )
+    max_groups: int = 100
     prohibited_fragments: tuple[str, ...] = ("source", "truth_ledger", "secret")
 
     def authorize(
@@ -28,6 +36,8 @@ class GenieSemanticContract:
         question_id: str,
         evidence_status: str,
         stale: bool = False,
+        available_columns: tuple[str, ...] = (),
+        evidence_verified: bool = False,
     ) -> None:
         if view not in self.approved_views:
             raise ContractDenied("Genie may query approved semantic views only")
@@ -35,8 +45,14 @@ class GenieSemanticContract:
             raise ContractDenied("Genie view is prohibited by the semantic contract")
         if question_id not in self.benchmark_questions:
             raise ContractDenied("question is outside the reviewed benchmark set")
-        if evidence_status != "APPROVED" or stale:
-            raise ContractDenied("Genie evidence is not current approved evidence")
+        mapping = dict(self.view_questions)
+        if mapping and question_id not in mapping.get(view, ()):
+            raise ContractDenied("question is not authorized for this semantic view")
+        required = dict(self.question_columns).get(question_id)
+        if required is None or any(column not in available_columns for column in required):
+            raise ContractDenied("semantic view does not satisfy the question column contract")
+        if evidence_status != "APPROVED" or stale or not evidence_verified:
+            raise ContractDenied("Genie evidence is not current verified approved evidence")
 
 
 @dataclass(frozen=True, slots=True)

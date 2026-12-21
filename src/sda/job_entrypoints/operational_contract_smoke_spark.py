@@ -43,6 +43,8 @@ def run_contract(args: argparse.Namespace) -> dict[str, object]:
             view="sda_dev.profiles.approved_summary",
             question_id="customers_by_region",
             evidence_status="APPROVED",
+            available_columns=("region",),
+            evidence_verified=True,
         )
         denied = False
         try:

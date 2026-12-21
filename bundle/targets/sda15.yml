@@ -25,6 +25,7 @@ targets:
       sda_quality_report_table: workspace.sda15_integration.quality_reports
       sda_noise_run_id: noise-smoke
       sda_semantic_surface_approved: "true"
+      sda_semantic_surface_approval_evidence: "controlled-fixture-approval"
       sda_profile_source_table: samples.wanderbricks.bookings
       sda_allow_profile_schema_create: "true"
       sda_metadata_inventory_table: workspace.sda15_profiles.metadata_inventory

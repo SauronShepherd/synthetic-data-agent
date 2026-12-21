@@ -41,6 +41,7 @@ def publish_semantic_surface_spark(
     registry_table: str,
     columns: str | tuple[str, ...],
     approved: bool,
+    approval_evidence: str | None = None,
 ) -> dict[str, Any]:
     """Publish a column-scoped view only after an explicit approval flag."""
     source = _name(source_table)
@@ -51,8 +52,8 @@ def publish_semantic_surface_spark(
         raise SemanticSurfaceSparkError("run_id is required")
     if len(set(map(str.casefold, selected))) != len(selected):
         raise SemanticSurfaceSparkError("duplicate semantic columns")
-    if approved is not True:
-        raise SemanticSurfaceSparkError("semantic surface requires approval")
+    if approved is not True or not approval_evidence or not approval_evidence.strip():
+        raise SemanticSurfaceSparkError("semantic surface requires persisted approval evidence")
     if len({name.full_name.casefold() for name in (source, view, registry)}) != 3:
         raise SemanticSurfaceSparkError("source, view and registry must be separate")
     if not spark.catalog.tableExists(source.full_name):
@@ -72,6 +73,10 @@ def publish_semantic_surface_spark(
         "approval_status": "APPROVED",
         "grain": "source-row",
         "freshness_policy": "run-scoped",
+        "evidence_verified": True,
+        "approval_evidence": approval_evidence.strip(),
+        "publication_version": 1,
+        "question_ids": ("row_count", "column_count", "status_counts", "customers_by_region"),
     }
     payload["surface_fingerprint"] = fingerprint(payload)
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS `{registry.catalog}`.`{registry.schema}`")

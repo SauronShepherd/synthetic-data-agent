@@ -160,6 +160,9 @@ variables:
   sda_semantic_surface_approved:
     description: Whether the isolated semantic-surface default publishes its reviewed candidate.
     default: "false"
+  sda_semantic_surface_approval_evidence:
+    description: Controlled approval evidence recorded with the semantic publication.
+    default: ""
   sda_lakebase_project_id:
     description: Lakebase Autoscaling project ID for operational SDA state.
     default: sda-state-dev

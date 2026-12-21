@@ -63,6 +63,21 @@ def execute_semantic_query_spark(
     )
     if approved != 1:
         raise SemanticQuerySparkError("semantic view is not registered as approved")
+    registry_columns = getattr(spark.table(registry.quoted), "columns", ())
+    if "evidence_verified" in registry_columns:
+        verified = (
+            spark.table(registry.quoted)
+            .where(
+                (F.col("view_table") == view.full_name)
+                & (F.col("run_id") == run_id)
+                & (F.col("approval_status") == "APPROVED")
+                & F.col("evidence_verified")
+            )
+            .limit(1)
+            .count()
+        )
+        if verified != 1:
+            raise SemanticQuerySparkError("semantic evidence was not independently verified")
     frame = spark.table(view.quoted)
     if question_id == "row_count":
         result: dict[str, Any] = {"row_count": frame.count()}

@@ -17,6 +17,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--registry-table", required=True)
     parser.add_argument("--columns", required=True)
     parser.add_argument("--approved", default="false")
+    parser.add_argument("--approval-evidence", required=True)
     return parser.parse_args()
 
 
@@ -35,6 +36,7 @@ def main() -> None:
             registry_table=args.registry_table,
             columns=args.columns,
             approved=args.approved.lower() == "true",
+            approval_evidence=args.approval_evidence,
         )
     except SemanticSurfaceSparkError as exc:
         raise SystemExit(str(exc)) from exc

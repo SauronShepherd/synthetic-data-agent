@@ -78,6 +78,7 @@ def test_publish():
             registry_table=REG,
             columns=columns,
             approved=approved,
+            approval_evidence="test-approval",
         )
 
     for args in [
